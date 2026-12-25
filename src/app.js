@@ -182,7 +182,7 @@ function go(name,a={},rep){leave(name);cur={name,a};const d=(history.state&&hist
 function back(){if(history.state&&history.state.d>0)history.back();else go("home",{},true)}
 window.addEventListener("popstate",e=>{if(dlgDone)closeDlg(null);const s=e.state||{name:"home",a:{}};leave(s.name);cur={name:SC[s.name]?s.name:"home",a:s.a||{}};render(true)});
 function leave(next){if(cur.name==="camera"&&next!=="camera")pauseCam(["review","result"].includes(next));else if(!["camera","review","result"].includes(next))stopCam();
-  if(cur.name==="review"&&pend&&!["review","result","camera"].includes(next)){const p=pend;toast("Ostatnia karta nie została zapisana.","Wróć do niej",()=>{pend=p;go("review")},6)}}
+  if(cur.name==="review"&&pend&&!pend.q&&!["review","result","camera"].includes(next)){const p=pend;toast("Ostatnia karta nie została zapisana.","Wróć do niej",()=>{pend=p;go("review")},6)}}
 function render(fresh){
   const ae=document.activeElement,ix=!fresh&&ae?[...$("app").querySelectorAll("button,input,select,textarea")].indexOf(ae):-1,y=scrollY;
   const nm=locked&&cur.name!=="help"?"lock":cur.name;acts=new Map();inDlg=false;const h=SC[nm](cur.a);if(h===undefined)return;$("app").className=cur.name==="camera"?"cam":"";$("app").innerHTML=h;
@@ -350,17 +350,18 @@ SC.import=()=>{if(!IM)IM={text:"",topic:"present and past tenses",level:"B1",res
   <h2>2. Albo wybierz plik</h2>${btn("Otwórz plik .xlsx lub .csv","up",file)}${btn("Pobierz wzór pliku Excel","dl",()=>save("wzor-pytan.xlsx",makeXlsx(TEMPLATE,[52,34,18,18,34,9,34,24,24])))}${R}</div>`};
 
 /* ================= skanowanie ================= */
-let sid="",pend=null,lastSig="";
+let sid="",pend=null,lastSig="",saved=null; // saved: ostatnia kartka z aparatu, pokazywana nad podglądem
 const sigOf=r=>[r.num,r.uid,r.ver,r.number].join("-");
 /* ta sama kartka, czy kartka innego ucznia, który wpisał ten sam numer? Różnica w pewnie odczytanych rzędach = inna kartka */
-let lastRead=null;const sameCard=r=>sigOf(r)===lastSig&&!(lastRead&&r.answers.some((a,i)=>r.why[i]==="ok"&&(lastRead.why[i]==="ok"&&a!==lastRead.answers[i]||lastRead.why[i]==="blank")||r.why[i]==="blank"&&lastRead.why[i]==="ok"));
+const differs=(p,r)=>r.answers.some((a,i)=>r.why[i]==="ok"&&(p.why[i]==="ok"&&a!==p.answers[i]||p.why[i]==="blank")||r.why[i]==="blank"&&p.why[i]==="ok");
+let lastRead=null;const sameCard=r=>sigOf(r)===lastSig&&!(lastRead&&differs(lastRead,r));
 const full=r=>JSON.stringify([r.num,r.uid,r.ver,r.key,r.number,r.answers,r.why,r.open,r.numberDoubt]);
 SC.scan=()=>{const L=sess();if(!openList(sid))sid=openList(D.set.lastSes)?D.set.lastSes:"";const n=cur.a.all?L.length:4;
   return`${bar("Skanowanie")}<div class="bd"><h2>Gdzie zapisać wyniki?</h2>${opt("rd",!sid,"Nowa lista","Podasz nazwę, np. 2 TI, 7 stycznia","",()=>{sid="";newName=1;redo()})}
   ${!sid?`<label class="f">Nazwa nowej listy<input type="text" id="nn" maxlength="60" placeholder="np. 2 TI – czasy"></label>`:""}
   ${L.length?`<p style="margin-top:6px"><b>Albo dodaj do listy, która już jest:</b></p>${L.slice(0,n).map(s=>opt("rd",sid===s.id,esc(s.name),today(s.t),kart(recs(s).length),()=>{sid=s.id;redo()})).join("")}`:""}
   ${L.length>n?btn("Pokaż starsze listy","list",()=>{cur.a.all=1;redo()}):""}
-  <div class="stick">${sid?`<p>Wyniki trafią na listę <b>${esc(D.ses[sid].name)}</b>.</p>`:""}${btn("Zacznij skanować","cam",()=>{audio();if(!sid){const n=$("nn").value.trim()||"Lista z "+today(),s={id:uidS(),name:n,t:Date.now(),res:{},keys:{}};D.ses[s.id]=s;if(!saveSes(s)){delete D.ses[s.id];return}sid=s.id}D.set.lastSes=sid;saveSet();lastSig="";go("camera")},"p")}</div></div>`};
+  <div class="stick">${sid?`<p>Wyniki trafią na listę <b>${esc(D.ses[sid].name)}</b>.</p>`:""}${btn("Zacznij skanować","cam",()=>{audio();if(!sid){const n=$("nn").value.trim()||"Lista z "+today(),s={id:uidS(),name:n,t:Date.now(),res:{},keys:{}};D.ses[s.id]=s;if(!saveSes(s)){delete D.ses[s.id];return}sid=s.id}D.set.lastSes=sid;saveSet();lastSig="";saved=null;go("camera")},"p")}</div></div>`};
 let newName=0;
 /* kamera: strumień, ramki, worker */
 let stream=null,camOn=false,busy=false,wk=null,wid=0,wres=new Map(),idle=0,sizeI=0,torch=false,seq=0;const STATS={n:0,ms:[],rt:[]};
@@ -374,9 +375,9 @@ async function decodeSrc(src,w,h,forced){
   await new Promise(r=>setTimeout(r));const t=performance.now(),r=readCard(toGray(d.data,w,h),w,h,forced);r.ms=performance.now()-t;return r;
 }
 SC.camera=a=>{if(!openList(sid))return gone();const s=D.ses[sid],f=a.f;
-  return`<div class="bar"><h1>${esc(s.name)}<small>Zeskanowano: ${kart(recs(s).length)}</small></h1></div><div class="view"><video id="vid" playsinline muted autoplay></video><svg class="ov" id="ov" preserveAspectRatio="xMidYMid meet"></svg></div>
+  return`<div class="bar"><h1>${esc(s.name)}<small>Zapisano: ${kart(recs(s).length)}${waiting(s).length?`, do sprawdzenia: ${waiting(s).length}`:""}</small></h1></div>${savedBar(s)}<div class="view"><video id="vid" playsinline muted autoplay></video><svg class="ov" id="ov" preserveAspectRatio="xMidYMid meet"></svg></div>
   <div class="hint" aria-live="polite"><span id="ht">Pokaż całą kartkę z 4 czarnymi rogami</span><small id="hs">${f?`Tryb ręczny: test nr ${f.num}, wersja ${"AB"[f.ver]}`:"Zdjęcie zrobi się samo."}</small></div>
-  <div class="ft">${btn("Włącz latarkę","bolt",()=>{const t=stream&&stream.getVideoTracks()[0];if(!t)return;torch=!torch;t.applyConstraints({advanced:[{torch}]}).then(()=>{$("tb").querySelector("span").textContent=torch?"Wyłącz latarkę":"Włącz latarkę"},()=>{torch=false;hint("Latarka nie działa w tym telefonie")})},"",'id="tb" hidden')}${btn("Aparat telefonu","cam",()=>photo(true))}${btn("Z galerii","img",()=>photo())}${btn("Nie czyta?","help",()=>go("help",{scan:1}))}${btn("Zakończ","ok",()=>go("session",{id:sid},true))}</div>`};
+  <div class="ft">${btn("Włącz latarkę","bolt",()=>{const t=stream&&stream.getVideoTracks()[0];if(!t)return;torch=!torch;t.applyConstraints({advanced:[{torch}]}).then(()=>{$("tb").querySelector("span").textContent=torch?"Wyłącz latarkę":"Włącz latarkę"},()=>{torch=false;hint("Latarka nie działa w tym telefonie")})},"",'id="tb" hidden')}${btn("Aparat telefonu","cam",()=>photo(true))}${btn("Z galerii","img",()=>photo())}${btn("Nie czyta?","help",()=>go("help",{scan:1}))}${waiting(s).length?btn(`Zakończ i sprawdź (${waiting(s).length})`,"ok",()=>checkNext(s,true),"p"):btn("Zakończ","ok",()=>go("session",{id:sid},true))}</div>`};
 SC.camera.after=()=>startCam();
 const WHYS={dark:["Za ciemno","Włącz światło albo latarkę."],blur:["Widzę rogi, ale obraz jest nieostry","Podejdź bliżej, trzymaj telefon spokojnie, unikaj odblasku."],corners:["Pokaż całą kartkę z 4 czarnymi rogami","Zdjęcie zrobi się samo."]};
 const hint=(t,s)=>{if(cur.name==="camera"&&$("ht")){if($("ht").textContent!==t)$("ht").textContent=t;if(s!==undefined)$("hs").textContent=s}};
@@ -442,7 +443,8 @@ async function loop(my){
     if(!v.videoWidth||dlgDone){await new Promise(r=>setTimeout(r,150));continue}
     const long=[1280,1600,1280,1920][sizeI++%4],k=Math.min(1,long/Math.max(v.videoWidth,v.videoHeight)),w=Math.round(v.videoWidth*k),h=Math.round(v.videoHeight*k);
     let r;try{r=await decodeSrc(v,w,h,cur.a.f)}catch(e){r={ok:false}}
-    if(!alive())return;STATS.n++;STATS.ms.push(r.ms||0);STATS.rt.push(performance.now()-t0);if(STATS.ms.length>300){STATS.ms.shift();STATS.rt.shift()}
+    if(!alive()){if(!stream&&!camOn&&wk&&!wres.size){wk.terminate();wk=null}return} // wyjście w trakcie czytania klatki: worker też się zamyka
+    STATS.n++;STATS.ms.push(r.ms||0);STATS.rt.push(performance.now()-t0);if(STATS.ms.length>300){STATS.ms.shift();STATS.rt.shift()}
     overlay(r,w,h);
     if(r.ok){gone0=0;
       if(r.two){hist=[];hint("Widzę dwie kartki","Zostaw w kadrze tylko jedną.")}
@@ -472,25 +474,51 @@ function found(r){
   const s=D.ses[sid],p=cleanP(r);s.keys=s.keys||{};const kk=[p.num,p.uid,p.ver].join("-"),qk=D.quiz[p.num+"-"+p.uid],kn=s.keys[kk]||(qk&&payloadOf(qk,p.ver));
   if(kn&&!same(kn.key,p.key)&&!r.forced){info("Kod w ramce nie zgadza się z tym testem",`Kartka podaje inny klucz niż zapisany dla testu nr ${p.num}, wersja ${"AB"[p.ver]}. Nic nie zapisano. Zrób drugie zdjęcie albo wybierz test ręcznie: „Nie czyta?”, „Ramka zniszczona”.`).then(()=>{if(cur.name==="camera")startCam()});return}
   signal();if(!s.keys[kk]){s.keys[kk]=p;saveSes(s)}
-  const v=verdict(r);pend={p,number:r.numberDoubt?0:r.number,answers:r.answers.map((a,i)=>r.why[i]==="ok"?a:r.why[i]==="blank"?-1:r.guess&&r.guess[i]>=0?r.guess[i]:null),guess:r.guess||[],open:p.o?r.open.slice():[],marks:v.marks,blanks:v.blanks,many:v.review.includes("many"),why:r.why,owhy:r.owhy,crops:r.crops||{},nd:r.numberDoubt||!!r.forced,sig:sigOf(r),read:{answers:r.answers,why:r.why}};
-  if(r.forced)pend.number=r.number;if(v.auto&&!p.o)return commit(pend);go("review",{},true);
+  const v=verdict(r),c={p,number:r.numberDoubt?0:r.number,answers:r.answers.map((a,i)=>r.why[i]==="ok"?a:r.why[i]==="blank"?-1:r.guess&&r.guess[i]>=0?r.guess[i]:null),guess:r.guess||[],open:p.o?r.open.slice():[],marks:v.marks,blanks:v.blanks,many:v.review.includes("many"),why:r.why,owhy:r.owhy,crops:r.crops||{},nd:r.numberDoubt||!!r.forced,sig:sigOf(r),read:{answers:r.answers,why:r.why}};
+  if(r.forced)c.number=r.number;
+  const tw=!c.nd&&waiting(s).find(t=>t.number===c.number);
+  if(tw){if(tw.sig===c.sig&&!differs(tw.read,r))c.drop=tw.id; // ta sama kartka zeskanowana jeszcze raz
+    else{c.nd=true;c.clash=1}}
+  pend=c;if(v.auto&&!c.clash)return commit(c);
+  if(!c.clash&&canDefer(s,c,r)&&defer(s,c))return go("camera",{},true);
+  go("review",{},true);
+}
+/* ---- odkładanie wątpliwych kartek na koniec ---- */
+const waiting=s=>s.todo||[];
+/* odłożyć można tylko kartkę, którą da się potem znaleźć (pewny numer) i ocenić bez papieru (punkty za otwarte są zaznaczone) */
+function canDefer(s,c,r){const R=recs(s);return!c.hand&&!c.nd&&c.number>=1&&c.number<=39&&!s.res[c.number]&&(!R.length||R.some(x=>x.p.num===c.p.num&&x.p.uid===c.p.uid))&&!(c.p.o&&c.open.some((x,i)=>x==null&&r.owhy&&r.owhy[i]==="blank"))}
+function defer(s,c){
+  const crops={};for(const k in c.crops){pic(c.crops[k]);crops[k]={u:c.crops[k].u}}
+  const old=s.todo,t={...c,crops,id:c.drop||uidS()};delete t.drop;s.todo=[...waiting(s).filter(x=>x.id!==t.id),t];
+  if(!saveSes(s)){s.todo=old;return false}
+  lastSig=c.sig;lastRead=c.read;pend=null;saved={sid:s.id,n:c.number,wait:t.id};return true;
+}
+function checkNext(s,rep,id){const t=waiting(s).find(x=>x.id===id)||waiting(s)[0];if(!t)return go("session",{id:s.id},true);sid=s.id;pend={...structuredClone(t),q:t.id};if(cur.name==="review")redo();else go("review",{},rep)}
+function savedBar(s){
+  if(!saved||saved.sid!==s.id)return"";
+  if(saved.wait)return waiting(s).some(t=>t.id===saved.wait)?btn(`Nr ${saved.n}: odłożona do sprawdzenia<small>Skanuj dalej. Dotknij, żeby sprawdzić teraz.</small>`,"eye",()=>checkNext(s,true,saved.wait),"saved wait"):"";
+  const r=s.res[saved.n];if(!r)return"";const e=score(r);
+  return btn(`Wynik zapisany: nr ${saved.n}, ${pl(e.pts)}/${e.max}, ocena ${e.grade}<small>Skanuj następną. Dotknij, żeby poprawić lub cofnąć.</small>`,"ok",()=>go("result",{sid:s.id,n:saved.n,undo:saved.undo,scan:true}),"saved");
 }
 /* wspólne kontrolki karty */
 const numCtl=(c,f)=>`<div class="numr">${btn("−","",()=>{c.number=Math.max(1,(c.number||1)-1);f()},"",'aria-label="Mniejszy numer"')}<input type="number" inputmode="numeric" min="1" max="39" value="${c.number||""}" aria-label="Numer z dziennika"${inp(v=>{c.number=Math.round(+v)||0;clearTimeout(deb);deb=setTimeout(f,500)})}>${btn("+","",()=>{c.number=Math.min(39,(c.number||0)+1);f()},"",'aria-label="Większy numer"')}</div>`;
-const openCtl=(c,f,pc)=>c.p.o?Array.from({length:nOpen(c.p.o)},(_,i)=>i).map(i=>`<div class="it ${c.open[i]==null?"miss":""}"><b>Zadanie ${c.p.n+i+1}</b>${pc&&c.owhy&&!["ok","blank"].includes(c.owhy[i])?pic(c.crops["o"+i]):""}${seg(PTS,c.open[i]==null?-1:c.open[i]*2,k=>{c.open[i]=k/2;f()},"",`Punkty za zadanie ${c.p.n+i+1}`)}</div>`).join(""):"";
+const openCtl=(c,f,pc)=>c.p.o?Array.from({length:nOpen(c.p.o)},(_,i)=>i).map(i=>`<div class="it ${c.open[i]==null?"miss":""}"><b>Zadanie ${c.p.n+i+1}</b>${pc&&c.owhy&&!["ok",c.q?"":"blank"].includes(c.owhy[i])?pic(c.crops["o"+i]):""}${seg(PTS,c.open[i]==null?-1:c.open[i]*2,k=>{c.open[i]=k/2;f()},"",`Punkty za zadanie ${c.p.n+i+1}`)}</div>`).join(""):"";
 function ansCtl(c,idx,f){const Q=quizOf(c.p),V=Q&&versionView(Q,c.p.ver);return idx.map(i=>`<div class="it"><b>Zadanie ${i+1}</b>${V?`<span>${esc(V.closed[i].q.q)}</span>`:""}${seg(["A","B","C","brak"],c.answers[i]<0?3:c.answers[i],k=>{c.answers[i]=k===3?-1:k;f()},"",`Odpowiedź w zadaniu ${i+1}`,c.p.key[i])}</div>`).join("")}
 const osum=c=>c.open.reduce((a,x)=>a+(x||0),0);
 const WT={multi:"Zaznaczono więcej niż jedno kółko.",faint:"Krzyżyk, blady albo wymazany ślad.",stray:"Kreska wychodzi poza kółko. Może być przekreślone.",lost:"Nie widać dobrze kółek w tym miejscu."};
 function pic(c){if(!c)return"";if(!c.u){const v=document.createElement("canvas");v.width=c.w;v.height=c.h;const x=v.getContext("2d"),d=x.createImageData(c.w,c.h);for(let i=0;i<c.d.length;i++){d.data[4*i]=d.data[4*i+1]=d.data[4*i+2]=c.d[i];d.data[4*i+3]=255}x.putImageData(d,0,0);c.u=v.toDataURL("image/png")}return`<img class="cr" src="${c.u}" alt="Wycinek kartki">`}
 SC.review=()=>{const c=pend;if(!c)return gone();const n0=c.number>=1&&c.number<=39,left=(n0?0:1)+c.answers.filter(a=>a===null).length+(c.p.o?c.open.filter(x=>x==null).length:0),todo=c.nd||c.marks.length;
   const row=i=>`<div class="it ${c.answers[i]===null?"miss":""}"><b>Zadanie ${i+1}</b><span>${WT[c.why&&c.why[i]]||""}${c.guess&&c.guess[i]>=0?` <b>Propozycja: ${"ABC"[c.guess[i]]}.</b>`:""}</span>${pic(c.crops[i])}${seg(["A","B","C","brak"],c.answers[i]===null?-1:c.answers[i]<0?3:c.answers[i],k=>{c.answers[i]=k===3?-1:k;redo()},"",`Odpowiedź w zadaniu ${i+1}`)}</div>`;
-  return`<div class="okb ${todo?"":"flash"}"${todo?' style="background:#7a4d00"':""}>${I(todo?"eye":"ok")}<div>${c.hand?"Wpisz odpowiedzi z kartki":todo?"Karta odczytana, sprawdź wątpliwe miejsca":"Karta odczytana"}<small>${n0?`Uczeń nr ${c.number}`:"Numer ucznia do ustawienia"}, wersja ${"AB"[c.p.ver]}, test nr ${c.p.num}</small></div></div><div class="bd" style="gap:9px">
+  const s=D.ses[sid],drop=async()=>{if(c.q){if(!await dialog("Nie zapisywać tej kartki?","<p>Zniknie z kartek do sprawdzenia. Żeby ją ocenić, trzeba będzie zeskanować ją jeszcze raz.</p>",[["Nie, zostaw","back",0,"p"],["Tak, usuń","x",1,"del"]]))return;const old=s.todo;s.todo=waiting(s).filter(t=>t.id!==c.q);if(!saveSes(s)){s.todo=old;return}pend=null;return checkNext(s,true)}pend=null;go("camera",{},true)};
+  return`${c.q?`<div class="bar"><h1>Sprawdzanie odłożonych<small>Zostało: ${waiting(s).length}</small></h1></div>`:""}<div class="okb ${todo?"":"flash"}"${todo?' style="background:#7a4d00"':""}>${I(todo?"eye":"ok")}<div>${c.hand?"Wpisz odpowiedzi z kartki":todo?"Karta odczytana, sprawdź wątpliwe miejsca":"Karta odczytana"}<small>${n0?`Uczeń nr ${c.number}`:"Numer ucznia do ustawienia"}, wersja ${"AB"[c.p.ver]}, test nr ${c.p.num}</small></div></div><div class="bd" style="gap:9px">
   ${c.many&&!c.hand?`<p class="warn"><b>Niejasnych albo pustych miejsc: ${c.marks.length+c.blanks.length} z ${c.p.n}.</b> Porównaj ekran z papierową kartką.</p>`:""}
+  ${c.clash?`<p class="warn"><b>Z numerem ${c.number} czeka już inna kartka.</b> Sprawdź numer na obu.</p>`:""}
   ${c.nd?`<h2>Numer z dziennika</h2>${c.hand?"":"<small>Nie jest pewny. Wpisz go z kartki.</small>"}${pic(c.crops.num)}${numCtl(c,redo)}`:""}
   ${c.marks.length?`<h2>Sprawdź: ${zad(c.marks.length)}</h2><small>Gdzie jedno kółko wyraźnie przeważa, odpowiedź jest już zaproponowana. Popraw ją, jeśli się nie zgadza z wycinkiem.</small>${c.marks.map(row).join("")}`:""}
-  ${c.blanks.length?`<h2>Bez odpowiedzi</h2><p>Puste zadania: <b>${c.blanks.map(i=>i+1).join(", ")}</b>. Dostaną 0 punktów. Zgadza się z kartką?</p><details class="box"${c.blanks.length<4?" open":""}><summary>Pokaż i popraw puste</summary>${c.blanks.map(row).join("")}</details>`:""}
+  ${c.blanks.length?`<h2>Bez odpowiedzi</h2><p>Puste zadania: <b>${c.blanks.map(i=>i+1).join(", ")}</b>. Dostaną 0 punktów. Zgadza się z kartką?</p><details class="box"${c.q||c.blanks.length<4?" open":""}><summary>Pokaż i popraw puste</summary>${c.blanks.map(row).join("")}</details>`:""}
   ${c.p.o?`<div><h2>Punkty za zadania otwarte</h2><small>${c.open.every(x=>x==null)?"Na kartce nie ma pewnie zamalowanych punktów. Ustaw je tutaj.":"Zaznaczone odczytano z kartki. Dotknij innej liczby, żeby poprawić."}</small></div>${openCtl(c,redo,1)}`:""}
-  ${btn(c.hand?"Nie zapisuj":"Zła kartka, nie zapisuj","x",()=>{pend=null;go("camera",{},true)})}
+  ${c.q?btn("Sprawdzę później","back",()=>{pend=null;go("session",{id:s.id},true)}):""}
+  ${btn(c.hand?"Nie zapisuj":"Zła kartka, nie zapisuj","x",drop)}
   <div class="stick">${btn(left?`Zostało do ustawienia: ${left}`:c.p.o?`Zatwierdź: ${pl(osum(c))} z ${2*nOpen(c.p.o)} pkt`:c.blanks.length&&!todo?"Zgadza się, zapisz":"Zatwierdź","ok",()=>commit(c),"p",left?"disabled":"")}</div></div>`};
 async function commit(c,from){ // from = {sid,number} przy poprawianiu
   const s=openList(from?from.sid:sid);if(!s)return;
@@ -499,10 +527,13 @@ async function commit(c,from){ // from = {sid,number} przy poprawianiu
   if(!from&&!Object.keys(s.res).every(k=>k==c.number)&&oth&&!recs(s).some(r=>r.p.num===c.p.num&&r.p.uid===c.p.uid)){
     const same0=oth.p.num===c.p.num;const r=await dialog("To kartka z innego testu",`<p>${same0?`Na liście jest inna kartkówka o tym samym numerze ${c.p.num}.`:`Lista „${esc(s.name)}” ma wyniki testu nr ${oth.p.num}, a ta kartka to test nr ${c.p.num}.`}</p>`,[["Zapisz mimo to","ok",1],["Nie zapisuj","x",0,"p"]]);if(!r){if(cur.name==="camera"){pend=null;startCam()}return}}
   if(old&&!(from&&from.number===c.number)){const a=score(old),b=score(nr),r=await dialog(`Uczeń nr ${c.number} ma już wynik`,`<p>Zapisany: <b>${pl(a.pts)}/${a.max}</b>, ocena ${a.grade}.<br>Nowy: <b>${pl(b.pts)}/${b.max}</b>, ocena ${b.grade}.</p><p>Jeśli to kartka innego ucznia, wybierz „Zmień numer ucznia” i wpisz właściwy numer.</p>`,[["Zostaw stary wynik","back",0,"p"],["Zmień numer ucznia","ed",2],["Zastąp nowym","ok",1]]);
-    if(r===2){if(from)return;c.nd=true;pend=c;return cur.name==="review"?redo():go("review",{},true)}if(!r){if(!from){lastSig=c.sig||"";lastRead=c.read||null;pend=null;go("camera",{},true)}return}}
-  const snap=structuredClone(s.res);if(from&&from.number!==c.number)delete s.res[from.number];s.res[c.number]=nr;
-  if(!saveSes(s)){s.res=snap;await info("Wynik NIE został zapisany","Pamięć przeglądarki jest pełna albo zablokowana. Odłóż tę kartkę, zapisz kopię zapasową (Ustawienia), zwolnij miejsce w telefonie i zeskanuj kartkę jeszcze raz.");if(cur.name==="camera"){pend=null;startCam()}return}
-  if(!from){lastSig=c.sig||"";lastRead=c.read||null;pend=null}go("result",{sid:s.id,n:c.number,undo:from?null:{old:old||null},scan:!from||cur.a.scan},true);
+    if(r===2){if(from)return;c.nd=true;pend=c;return cur.name==="review"?redo():go("review",{},true)}if(!r){if(!from){lastSig=c.sig||"";lastRead=c.read||null;pend=null;if(c.q){const t=s.todo;s.todo=waiting(s).filter(x=>x.id!==c.q);if(!saveSes(s))s.todo=t;return checkNext(s,true)}go("camera",{},true)}return}}
+  const snap=structuredClone(s.res),todo=s.todo,id=c.q||c.drop;if(from&&from.number!==c.number)delete s.res[from.number];s.res[c.number]=nr;if(id)s.todo=waiting(s).filter(t=>t.id!==id);
+  if(!saveSes(s)){s.res=snap;s.todo=todo;await info("Wynik NIE został zapisany","Pamięć przeglądarki jest pełna albo zablokowana. Odłóż tę kartkę, zapisz kopię zapasową (Ustawienia), zwolnij miejsce w telefonie i zeskanuj kartkę jeszcze raz.");if(cur.name==="camera"){pend=null;startCam()}return}
+  if(from)return go("result",{sid:s.id,n:c.number,undo:null,scan:cur.a.scan},true);
+  lastSig=c.sig||"";lastRead=c.read||null;pend=null;saved={sid:s.id,n:c.number,undo:{old:old||null}};
+  if(c.q)return waiting(s).length?checkNext(s,true):(go("session",{id:s.id},true),toast("Wszystkie kartki sprawdzone."));
+  go("camera",{},true); // aparat od razu czeka na następną kartkę
 }
 SC.result=a=>{const s=openList(a.sid),r=s&&s.res[a.n];if(!r)return gone();const e=score(r),Q=quizOf(r.p),V=Q&&versionView(Q,r.p.ver);
   const det=V&&(e.wrong.length||r.p.o)?`<details class="box"><summary style="min-height:44px;font-weight:700">Szczegóły błędów</summary>${e.wrong.map(i=>{const c=V.closed[i-1],x=r.answers[i-1];return`<div><b>${i}.</b> ${esc(c.q.q)}<br>Uczeń: ${x<0?"brak odpowiedzi":esc(c.opts[x])}. Poprawnie: <b>${esc(c.q.correct)}</b>${c.q.hint?`<br><span class="mu">${esc(c.q.hint)}</span>`:""}</div>`}).join("")}${V.open.map((q,i)=>`<div><b>${r.p.n+i+1}.</b> (${pl(r.open[i]||0)} pkt) ${esc(q.q)}<br>Wzór: <b>${esc(q.answers.join(" / "))}</b></div>`).join("")}</details>`:"";
@@ -541,7 +572,7 @@ SC.help=a=>{const d=(t,l,x="")=>`<details class="box"${x}><summary>${t}</summary
   ${d("Za ciemno albo obraz jest nieostry",["Zapal światło albo dotknij „Włącz latarkę”.","Odsuń się od lampy, jeśli kartka się błyszczy.","Przetrzyj obiektyw. Trzymaj telefon około 25–30 cm nad kartką.","Podgląd nie łapie ostrości? Dotknij „Aparat telefonu” i zrób zwykłe zdjęcie."])}
   ${d("Aplikacja nie widzi kartki",["Muszą być widoczne wszystkie 4 czarne kwadraty w rogach.","Pokazuj jedną kartkę naraz. Rozetnij arkusz A4 na pół.","Połóż kartkę na gładkim, jednobarwnym blacie. Obrus w kratkę i klawiatura przeszkadzają.","Na białym stole połóż pod spód coś ciemniejszego.","Drukuj w skali 100%, na białym papierze."])}
   ${d("Uczeń zamalował ramkę",["Kod jest powtórzony na czterech bokach. Zwykle wystarczy jeden czytelny bok.","Gdy zamalowane są wszystkie: „Nie czyta?”, potem „Ramka zniszczona” i wybierz test oraz wersję A lub B."])}
-  ${d("Krzyżyki, dwa kółka, wymazane odpowiedzi",["Pomyłka na kartce: uczeń stawia duży X przez zamalowane kółko, tak żeby wystawał poza nie, i zamalowuje inne. Wyraźną poprawkę aplikacja przyjmie sama.","Wątpliwe miejsca aplikacja pokaże na wycinku, często z propozycją odpowiedzi. Zapisze dopiero po Twoim „Zatwierdź”.","Puste zadania wymieni i poprosi o potwierdzenie.","Każdą odpowiedź, punkty, numer ucznia i wersję można później zmienić: Wyniki, lista, uczeń, „Popraw”."])}
+  ${d("Krzyżyki, dwa kółka, wymazane odpowiedzi",["Pomyłka na kartce: uczeń stawia duży X przez zamalowane kółko, tak żeby wystawał poza nie, i zamalowuje inne. Wyraźną poprawkę aplikacja przyjmie sama.","Wątpliwe miejsca aplikacja pokaże na wycinku, często z propozycją odpowiedzi. Zapisze dopiero po Twoim „Zatwierdź”.","Czysta kartka zapisuje się sama i można od razu skanować następną. Wątpliwa czeka na koniec: „Zakończ i sprawdź”. Od razu pokaże się tylko wtedy, gdy trzeba zajrzeć do kartki, np. po numer z dziennika.","Puste zadania wymieni i poprosi o potwierdzenie.","Każdą odpowiedź, punkty, numer ucznia i wersję można później zmienić: Wyniki, lista, uczeń, „Popraw”."])}
   ${d("Zły numer ucznia albo pomyłka",["Otwórz Wyniki, listę i ucznia. Wybierz „Popraw numer, wersję lub punkty”.","Po usunięciu przez 6 sekund działa przycisk „Cofnij”."])}
   ${d("Hasło do bazy",["Hasło wpisuje się raz na każdym urządzeniu. Zaznacz „Pokaż hasło”, żeby zobaczyć litery.","Wielkość liter nie ma znaczenia. Słowa oddziel spacją albo myślnikiem.","Aplikacja znów pyta o hasło? Pewnie wyczyszczono dane przeglądarki. Wpisz hasło, potem wczytaj kopię zapasową."])}
   ${d("Usunięta lista, kosz i plik Excel",["„Usuń listę” przenosi ją do kosza. Wyniki, „Kosz”, „Przywróć”.","Wyniki, „Wszystkie listy do Excela” zapisuje jeden plik: spis list, po jednym arkuszu na listę i arkusz „Usunięte listy”.","Lista usunięta także z kosza nie wraca do aplikacji, ale jej wyniki zostają w tym arkuszu."])}
@@ -551,7 +582,7 @@ SC.help=a=>{const d=(t,l,x="")=>`<details class="box"${x}><summary>${t}</summary
 SC.help.after=async()=>{let t="niedostępny w tej przeglądarce";try{if(navigator.mediaDevices){const p=await navigator.permissions.query({name:"camera"}),v=(await navigator.mediaDevices.enumerateDevices()).some(d=>d.kind==="videoinput");t=!v?"nie znaleziono aparatu":p.state==="granted"?"działa, dostęp włączony":p.state==="denied"?"zablokowany, włącz w uprawnieniach":"telefon zapyta o zgodę przy skanowaniu"}}catch(e){t="nie wiadomo, spróbuj skanować"}if($("hc"))$("hc").textContent=t};
 
 /* ================= wyniki ================= */
-SC.results=()=>{const L=sess(),T=trashed();return`${bar("Wyniki")}<div class="bd">${L.length?L.map(s=>btn(`${esc(s.name)}<small>${today(s.t)}, ${kart(recs(s).length)}</small>`,"list",()=>go("session",{id:s.id}),"",'style="justify-content:flex-start;text-align:left"')).join(""):`<p>${byDate().length?"Nie ma teraz żadnej listy. Nowa powstanie przy skanowaniu.":"Nie ma jeszcze żadnej listy. Powstanie przy pierwszym skanowaniu."}</p>`}
+SC.results=()=>{const L=sess(),T=trashed();return`${bar("Wyniki")}<div class="bd">${L.length?L.map(s=>btn(`${esc(s.name)}<small>${today(s.t)}, ${kart(recs(s).length)}${waiting(s).length?`, do sprawdzenia: ${waiting(s).length}`:""}</small>`,"list",()=>go("session",{id:s.id}),"",'style="justify-content:flex-start;text-align:left"')).join(""):`<p>${byDate().length?"Nie ma teraz żadnej listy. Nowa powstanie przy skanowaniu.":"Nie ma jeszcze żadnej listy. Powstanie przy pierwszym skanowaniu."}</p>`}
   <div class="end"></div>${byDate().length?btn("Wszystkie listy do Excela","dl",allXlsx):""}${T.length?btn(`Kosz (${T.length})`,"bin",()=>go("trash")):""}<div class="stick">${btn("Skanuj","cam",()=>go("scan"),"p")}</div></div>`};
 /* lista nie ginie: „usuń” przenosi ją do kosza, a plik Excel zawsze zawiera wszystkie */
 function setState(s,del,gone){const old={del:s.del,gone:s.gone};Object.assign(s,{del,gone});if(saveSes(s))return true;Object.assign(s,old);return false}
@@ -578,11 +609,11 @@ SC.session=a=>{const s=openList(a.id);if(!s)return gone();const S=stats(s),fn=s.
   const del=async()=>{if(!await dialog(`Przenieść listę „${esc(s.name)}” do kosza?`,`<p>${kart(S.R.length)}. Listę przywrócisz z kosza w każdej chwili (ekran „Wyniki”). W pliku Excel nadal będzie.</p>`,[["Nie, zostaw listę","back",0],["Tak, do kosza","bin",1,"del"]])||!setState(s,Date.now()))return;back();toast("Lista jest w koszu.","Cofnij",()=>{setState(s);redo()},6)};
   const csv=()=>save(`wyniki-${fn}.csv`,new Blob(["\ufeff"+[["Nr","Test","Wersja","Zamknięte","Otwarte","Punkty","Maks.","Procent","Ocena","Błędne odpowiedzi"],...S.R.map(([r,e])=>[r.number,r.p.num,"AB"[r.p.ver],e.c,pl(e.o),pl(e.pts),e.max,p1(e.pct),e.grade,e.wrong.join(" ")])].map(r=>r.join(";")).join("\r\n")+"\r\n"],{type:"text/csv;charset=utf-8"}));
   const pdf=()=>save(`wyniki-${fn}.pdf`,toPDF(tablePens([...s.name].map(c=>badChar(c)?" ":c).join(""),`${today(s.t)}. Prace: ${S.R.length}. Średni wynik: ${p1(S.pct)}%. Średnia ocen: ${p1(S.gr)}.`,[{t:"Nr",x:16,b:1},{t:"Test",x:38},{t:"Wersja",x:60},{t:"Punkty",x:88},{t:"Procent",x:122},{t:"Ocena",x:158,b:1}],S.R.map(([r,e])=>[r.number,r.p.num,"AB"[r.p.ver],`${pl(e.pts)}/${e.max}`,p1(e.pct)+"%",e.grade]),S.hard.length?["Najtrudniejsze zadania (liczba błędów):",...S.hard.map(h=>`${h.n}×  ${h.q.q}  (${h.q.correct})`)]:[]),s.name));
-  return`${bar(esc(s.name),null,"Listy")}<div class="bd" style="gap:10px">${S.R.length?`<p>Prace: <b>${S.R.length}</b>. Średni wynik: <b>${p1(S.pct)}%</b>. Średnia ocen: <b>${p1(S.gr)}</b>.</p><small>Dotknij wiersza, żeby zobaczyć, poprawić albo usunąć wynik.</small>
+  return`${bar(esc(s.name),null,"Listy")}<div class="bd" style="gap:10px">${waiting(s).length?`<p class="warn"><b>Do sprawdzenia: ${waiting(s).length}.</b> Tych kartek nie ma jeszcze w wynikach ani w plikach.</p>${btn("Sprawdź odłożone kartki","eye",()=>checkNext(s),"p")}`:""}${S.R.length?`<p>Prace: <b>${S.R.length}</b>. Średni wynik: <b>${p1(S.pct)}%</b>. Średnia ocen: <b>${p1(S.gr)}</b>.</p><small>Dotknij wiersza, żeby zobaczyć, poprawić albo usunąć wynik.</small>
   <table><thead><tr><th>Nr</th><th>Punkty</th><th>Procent</th><th>Ocena</th></tr></thead><tbody>${S.R.map(([r,e])=>`<tr${act(()=>go("result",{sid:s.id,n:r.number}))}><td><button class="lk" aria-label="Uczeń nr ${r.number}">${r.number}</button></td><td>${pl(e.pts)}/${e.max}</td><td>${p1(e.pct)}%</td><td>${e.grade}</td></tr>`).join("")}</tbody></table>
   ${S.hard.length?`<details class="box"><summary style="min-height:44px;font-weight:700">Najtrudniejsze zadania</summary>${S.hard.map(h=>`<div><b>${h.n}×</b> ${esc(h.q.q)} → <b>${esc(h.q.correct)}</b></div>`).join("")}</details>`:""}`:"<p>Lista jest jeszcze pusta.</p>"}
   <div class="end"></div><div class="two">${S.R.length?btn("Zapisz do Excela (CSV)","dl",csv)+btn("Zapisz PDF","dl",pdf):""}</div><div class="two">${btn("Zmień nazwę","ed",async()=>{const n=await askText("Nazwa listy",s.name);if(n){s.name=n;saveSes(s);redo()}})}${btn("Usuń listę","bin",del)}</div>
-  <div class="stick">${btn("Skanuj dalej","cam",()=>{sid=s.id;D.set.lastSes=sid;saveSet();lastSig="";audio();go("camera")},"p")}</div></div>`};
+  <div class="stick">${btn("Skanuj dalej","cam",()=>{sid=s.id;D.set.lastSes=sid;saveSet();lastSig="";saved=null;audio();go("camera")},"p")}</div></div>`};
 
 /* ================= ustawienia ================= */
 SC.settings=()=>{const S=D.set,G=S.grades,ch=(i,d)=>{const lo=i?G[i-1]+1:1,hi=i<4?G[i+1]-1:100;G[i]=Math.max(lo,Math.min(hi,G[i]+d));saveSet();redo()},tg=(k)=>()=>{S[k]=!S[k];saveSet();redo()},tk=Object.keys(TONES),vk=Object.keys(VIBS);
@@ -597,7 +628,7 @@ SC.settings=()=>{const S=D.set,G=S.grades,ch=(i,d)=>{const lo=i?G[i-1]+1:1,hi=i<
   <h2 style="margin-top:10px">Kopia zapasowa</h2><p>Jeden plik ze wszystkim: własne zadania, zestawy, kartkówki, wyniki i ustawienia. Służy też do przeniesienia danych między komputerem a telefonem.</p>${btn("Zapisz kopię do pliku","dl",exportAll)}${btn("Wczytaj kopię z pliku","up",importAll)}
   <p class="mu">Wersja aplikacji: ${BUILD}${PWA?navigator.serviceWorker&&navigator.serviceWorker.controller?", działa bez internetu":"":", plik do otwierania z dysku"}</p>
   <div class="stick">${btn("Gotowe","ok",back,"p")}</div></div>`};
-function exportAll(){const d=new Date(),z=n=>String(n).padStart(2,"0");return save(`kartkowka2-kopia-${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())}.json`,new Blob([JSON.stringify({app:"atlas",v:1,t:Date.now(),data:D})],{type:"application/json"}))}
+function exportAll(){const d=new Date(),z=n=>String(n).padStart(2,"0");return save(`kartkowka2-kopia-${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())}.json`,new Blob([JSON.stringify({app:"atlas",v:1,t:Date.now(),data:D},(k,v)=>k==="todo"?undefined:v)],{type:"application/json"}))}
 /* scalanie: niczego nie kasuje, przy konflikcie wygrywa nowszy wpis */
 function validBackup(o){
   const ob=x=>x&&typeof x==="object"&&!Array.isArray(x),d=o&&o.data;if(!o||o.app!=="atlas"||o.v!==1||!ob(d)||!["own","hid","sets","quiz","ses","set"].every(k=>ob(d[k])))return false;
@@ -613,7 +644,7 @@ async function importAll(){
   const r=await dialog("Wczytać kopię?",`<p>Kopia z ${today(o.t)}: zadania własne ${n(d.own)}, zestawy ${n(d.sets)}, kartkówki ${n(d.quiz)}, listy wyników ${n(d.ses)}.</p><p>Dane z pliku zostaną dodane do tych na urządzeniu. Nic nie zniknie, a przy tym samym wpisie zostanie nowszy.</p>`,[["Wczytaj","ok",1,"p"],["Wczytaj razem z ustawieniami","set",2],["Anuluj","x",0]]);if(!r)return;us=r===2;
   const newer=(A,B)=>{for(const k in B)if(!A[k]||(B[k].t||0)>(A[k].t||0))A[k]=B[k]};newer(D.own,d.own);newer(D.hid,d.hid);newer(D.sets,d.sets);let ok=true;
   for(const k in d.quiz){let q=d.quiz[k];if(D.quiz[k]){if(same(D.quiz[k].v,q.v)&&same(D.quiz[k].closed,q.closed))continue;q={...q,id:k+"-"+uidS()}}D.quiz[q.id]=q;ok=saveQuiz(q)&&ok}
-  for(const k in d.ses){const a=D.ses[k];if(!a)D.ses[k]=d.ses[k];else{const b=d.ses[k],st=x=>x.gone?2:x.del?1:0;if(st(b)<st(a)){a.del=b.del;a.gone=b.gone} // kopia może listę przywrócić, nigdy nie usuwa
+  for(const k in d.ses){delete d.ses[k].todo;const a=D.ses[k];if(!a)D.ses[k]=d.ses[k];else{const b=d.ses[k],st=x=>x.gone?2:x.del?1:0;if(st(b)<st(a)){a.del=b.del;a.gone=b.gone} // kopia może listę przywrócić, nigdy nie usuwa
     newer(a.res,b.res);a.keys={...d.ses[k].keys,...a.keys}}ok=saveSes(D.ses[k])&&ok}
   if(us){const s=d.set,g=s.grades;if(Array.isArray(g)&&g.length===5&&g.every((x,i)=>Number.isInteger(x)&&x>0&&x<=100&&(!i||x>g[i-1])))D.set.grades=g;if([0,1,2].includes(s.text))D.set.text=s.text;if(TONES[s.tone])D.set.tone=s.tone;if(VIBS[s.vibp])D.set.vibp=s.vibp;D.set.sound=!!s.sound;if(typeof s.seed==="string")D.set.seed=s.seed.slice(0,40);D.set.vib=!!s.vib;if(s.vol>=10&&s.vol<=100)D.set.vol=+s.vol;applyText()}
   ok=put("own",D.own)&&put("hid",D.hid)&&put("sets",D.sets)&&saveSet()&&ok;QC=null;redo();if(ok)toast("Kopia wczytana.");

@@ -107,3 +107,13 @@ Zamiast pięciu gotowych układów nauczyciel ustawia sam liczbę zadań zamkni�
 i otwartych (0–5) przyciskami −/+. Jedno otwarte zajmuje miejsce dwóch zamkniętych, więc przy
 5 otwartych mieści się 10 zamkniętych. Kartki wydrukowane wcześniej czytają się jak dotąd; nowe
 układy przeczyta tylko ta lub nowsza wersja aplikacji.
+
+## 19. Mniej klikania przy sprawdzaniu
+Zgłoszenie: za dużo zostaje dla nauczyciela. Na prawdziwych zdjęciach wątpliwych zadań było
+mało; klikanie brało się z przebiegu. Teraz po zapisanej kartce aparat działa dalej (wynik
+widać nad podglądem, stamtąd można go poprawić lub cofnąć), a kartka z pewnie odczytanymi
+punktami za otwarte zapisuje się bez pytania. Wątpliwa kartka z pewnym numerem trafia na listę
+do sprawdzenia na końcu. Od razu pokazuje się tylko wtedy, gdy trzeba mieć kartkę w ręku (numer,
+brak punktów za otwarte, ręczny wybór testu) albo gdy numer się powtarza. Puste zadania nadal
+wymagają potwierdzenia. Odłożone kartki zostają na urządzeniu i nie wchodzą do kopii zapasowej.
+Nie sprawdzono na prawdziwym telefonie.
