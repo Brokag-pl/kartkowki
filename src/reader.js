@@ -1,0 +1,271 @@
+/* Geometria karty, kod w ramce i czytnik. Bez DOM – ten sam plik działa w stronie i w Web Workerze.
+   Jednostki: karta 210x297 (druk A5 = skala 0,7071). Zmiana geometrii wymaga nowego numeru FMT,
+   bo wydrukowane karty muszą dać się czytać zawsze. */
+"use strict";
+const FMT=1,NB=82,CORNERS=[[12,12],[198,12],[198,285],[12,285]];
+const DASH={t:.85,s:1.8,l:4.2};           // grubość, krótka, długa
+const digX=d=>127+d*7.3,optX=j=>100+j*33.2,ptX=m=>154.5+m*9.2,TENS_Y=39.9,UNIT_Y=49.3;
+const BOTTOM=279.2;
+
+/* ---- układ karty ---- */
+const CL=[];for(const n of[5,10,20])for(let a=1;a<=n;a++)for(let b=0;b<=n-a;b++){if(!b&&a<n)continue;CL.push([n,[a,b,n-a-b]])}
+const OL=[null];for(let p=0;p<=5;p++)for(let v=0;v<=5-p;v++)OL.push([p,v,5-p-v]);
+const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+function layoutOf(c){
+  const gs=c.g.filter(Boolean),os=c.o?[0,1,2].filter(t=>c.o[t]):[],hc=6.8,ho=t=>t===0&&c.ex?11:6.8;
+  let fixed=52.9+7+(gs.length-1)*.8+gs.length*hc;
+  if(c.o)fixed+=1.4+7+(os.length-1)*.6+os.reduce((s,t)=>s+ho(t),0);
+  let rh=7.7,oh=17.2,sp=BOTTOM-fixed-c.n*rh-(c.o?5*oh:0);
+  const take=(k,cur,max)=>{const d=Math.max(0,Math.min(max-cur,sp/k));sp-=d*k;return cur+d};
+  rh=take(c.n,rh,9);if(c.o)oh=take(5,oh,21);rh=take(c.n,rh,12);
+  let y=52.9;const L={rh,oh,band1:y,heads:[],rows:[],band2:null,oheads:[],orows:[]};y+=7;
+  gs.forEach((k,i)=>{if(i)y+=.8;L.heads.push({y,h:hc});y+=hc;for(let j=0;j<k;j++){L.rows.push({y,c:y+rh/2+.1,first:!j});y+=rh}});
+  if(c.o){y+=1.4;L.band2=y;y+=7;os.forEach((t,i)=>{if(i)y+=.6;L.oheads.push({y,h:ho(t),t});y+=ho(t);
+    for(let j=0;j<c.o[t];j++){L.orows.push({y,by:y+oh-3.4,first:!j});y+=oh}})}
+  L.end=y;return L;
+}
+
+/* ---- kod w ramce: 82 bity na każdym boku ---- */
+function rng(a){return()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const PN=[11,23,37,53].map(s=>{const r=rng(s*7919);return Array.from({length:NB},()=>r()<.5?0:1)});
+function crc14(b){let c=0x2A5B;for(const x of b){const f=(c>>13&1)^x;c=c<<1&0x3FFF;if(f)c^=0x0805}return c}
+const F=[["fmt",2],["num",10],["ver",1],["cl",9],["ol",5],["ex",1],["k1",16],["k2",16],["uid",8]];
+function encode(p){
+  const k=p.key.concat(Array(20-p.key.length).fill(0)),t=a=>a.reduce((s,x)=>s*3+x,0);
+  const v={fmt:FMT,num:p.num,ver:p.ver,cl:CL.findIndex(c=>c[0]===p.n&&same(c[1],p.g)),ol:OL.findIndex(o=>same(o,p.o||null)),ex:p.ex?1:0,k1:t(k.slice(0,10)),k2:t(k.slice(10)),uid:p.uid&255};
+  if(v.cl<0||v.ol<0||p.num<1||p.num>1023)throw Error("Nieprawidłowy układ karty");
+  const b=[];for(const[n,w]of F)for(let i=w-1;i>=0;i--)b.push(v[n]>>i&1);
+  const c=crc14(b);for(let i=13;i>=0;i--)b.push(c>>i&1);return b;
+}
+function decode(b){
+  const d=b.slice(0,NB-14);let c=0;for(let i=NB-14;i<NB;i++)c=c*2+b[i];if(crc14(d)!==c)return null;
+  const v={};let i=0;for(const[n,w]of F){v[n]=0;for(let j=0;j<w;j++)v[n]=v[n]*2+d[i++]}
+  if(v.fmt!==FMT||!CL[v.cl]||v.ol>=OL.length||!v.num||v.k1>=59049||v.k2>=59049)return null;
+  const t=x=>{const a=[];for(let j=0;j<10;j++){a.unshift(x%3);x=Math.floor(x/3)}return a},[n,g]=CL[v.cl],k=t(v.k1).concat(t(v.k2));
+  if(k.slice(n).some(Boolean))return null;
+  return{num:v.num,ver:v.ver,n,g,o:OL[v.ol],ex:!!v.ex,key:k.slice(0,n),uid:v.uid};
+}
+/* boki zgodnie z ruchem wskazówek zegara: [x0,y0,dx,dy], oś normalna na zewnątrz */
+const M0=20.2,M1=189.8,N0=20.2,N1=276.8,PX=(M1-M0)/(NB-1),PY=(N1-N0)/(NB-1);
+const SIDES=[[M0,9.9,PX,0,PX],[200.1,N0,0,PY,PY],[M1,287.1,-PX,0,PX],[9.9,N1,0,-PY,PY]];
+function dashes(bits){
+  const o=[];SIDES.forEach(([x,y,dx,dy],s)=>{for(let i=0;i<NB;i++){const L=bits[i]^PN[s][i]?DASH.l:DASH.s,cx=x+dx*i,cy=y+dy*i;
+    o.push(dx?[cx-DASH.t/2,cy-L/2,DASH.t,L]:[cx-L/2,cy-DASH.t/2,L,DASH.t])}});return o;
+}
+
+/* ---- szukanie rogów (na pomniejszonym obrazie) ---- */
+function shrink(g,w,h,k){
+  if(k===1)return[g,w,h];const W=w/k|0,H=h/k|0,o=new Uint8Array(W*H),kk=k*k;
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){let s=0;for(let j=0;j<k;j++){let p=(y*k+j)*w+x*k;for(let i=0;i<k;i++)s+=g[p++]}o[y*W+x]=s/kk}
+  return[o,W,H];
+}
+let _I=null,_st=null;
+function binarize(g,w,h){
+  const n=(w+1)*(h+1);if(!_I||_I.length<n)_I=new Int32Array(n);const I=_I,W=w+1;I.fill(0,0,W);
+  for(let y=0;y<h;y++){let r=0;I[(y+1)*W]=0;for(let x=0;x<w;x++){r+=g[y*w+x];I[(y+1)*W+x+1]=I[y*W+x+1]+r}}
+  const R=Math.round(Math.max(w,h)/16),b=new Uint8Array(w*h);
+  for(let y=0;y<h;y++){const y0=Math.max(0,y-R)*W,y1=Math.min(h,y+R+1)*W,hh=(y1-y0)/W;for(let x=0;x<w;x++){const x0=x>R?x-R:0,x1=x+R+1<w?x+R+1:w;
+    if(g[y*w+x]*(x1-x0)*hh<(I[y1+x1]-I[y0+x1]-I[y1+x0]+I[y0+x0])*.7)b[y*w+x]=1}}
+  return b;
+}
+function erode(b,w,h,s){
+  const W=w+1,I=new Int32Array(W*(h+1)),o=new Uint8Array(w*h),r=s>>1,need=(2*r+1)**2*.96;
+  for(let y=0;y<h;y++){let q=0;for(let x=0;x<w;x++){q+=b[y*w+x];I[(y+1)*W+x+1]=I[y*W+x+1]+q}}
+  for(let y=r;y<h-r;y++)for(let x=r;x<w-r;x++)if(I[(y+r+1)*W+x+r+1]-I[(y-r)*W+x+r+1]-I[(y+r+1)*W+x-r]+I[(y-r)*W+x-r]>=need)o[y*w+x]=1;
+  return o;
+}
+function blobs(bin,w,h,add){
+  const out=[],b=bin.slice();if(!_st||_st.length<w*h)_st=new Int32Array(w*h);const st=_st;
+  for(let p=0;p<w*h;p++){if(!b[p])continue;
+    let n=0,sx=0,sy=0,x0=w,x1=0,y0=h,y1=0,top=0;st[top++]=p;b[p]=0;
+    while(top){const q=st[--top],x=q%w,y=(q-x)/w;n++;sx+=x;sy+=y;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;
+      if(x>0&&b[q-1]){b[q-1]=0;st[top++]=q-1}if(x<w-1&&b[q+1]){b[q+1]=0;st[top++]=q+1}
+      if(y>0&&b[q-w]){b[q-w]=0;st[top++]=q-w}if(y<h-1&&b[q+w]){b[q+w]=0;st[top++]=q+w}}
+    const bw=x1-x0+1,bh=y1-y0+1;
+    if(n>(add?3:20)&&n<w*h*.02&&bw/bh>.5&&bw/bh<2&&n/(bw*bh)>.5)out.push({x:sx/n,y:sy/n,s:Math.sqrt(n)+add});
+  }
+  /* prawdziwy róg ma dookoła biały papier: takie kandydatury mają pierwszeństwo przed wzorem blatu (kratka, klawiatura) */
+  for(const p of out){let c=0;for(let k=0;k<16;k++){const x=Math.round(p.x+.86*p.s*Math.cos(k*Math.PI/8)),y=Math.round(p.y+.86*p.s*Math.sin(k*Math.PI/8));if(x<0||y<0||x>=w||y>=h||!bin[y*w+x])c++}p.c=c>=12}
+  out.sort((p,q)=>q.s-p.s);const a=out.filter(p=>p.c).slice(0,22);return a.concat(out.filter(p=>!p.c).slice(0,28-a.length)).sort((p,q)=>q.s-p.s);
+}
+function quads(P){
+  const n=P.length,out=[],d=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+  for(let a=0;a<n;a++)for(let b=a+1;b<n;b++){if(P[b].s<P[a].s*.45)break;for(let c=b+1;c<n;c++){if(P[c].s<P[a].s*.45)break;for(let e=c+1;e<n;e++){if(P[e].s<P[a].s*.45)break;
+    const q=[P[a],P[b],P[c],P[e]],cx=(q[0].x+q[1].x+q[2].x+q[3].x)/4,cy=(q[0].y+q[1].y+q[2].y+q[3].y)/4;
+    q.forEach(p=>p.a=Math.atan2(p.y-cy,p.x-cx));q.sort((p,r)=>p.a-r.a);
+    const L=[0,1,2,3].map(i=>d(q[i],q[(i+1)%4])),A=(L[0]+L[2])/2,B=(L[1]+L[3])/2,s=(P[a].s+P[b].s+P[c].s+P[e].s)/4,k=Math.sqrt(A*B)/s;
+    if(k<14||k>42)continue;                                   // idealnie 25
+    if(Math.min(L[0],L[2])<A*.6||Math.min(L[1],L[3])<B*.6)continue;
+    const r=A/B;if(r<.33||r>3)continue;
+    let ok=true;for(let i=0;i<4;i++){const u=q[i],v=q[(i+1)%4],z=q[(i+2)%4];if((v.x-u.x)*(z.y-v.y)-(v.y-u.y)*(z.x-v.x)<=0)ok=false}
+    if(ok){const m=(a,b)=>Math.abs(Math.log(a/b)),w=q.map(p=>p.s);out.push({q:q.slice(),r,bad:Math.min(m(r,.681),m(r,1.468))+.7*m(k,25)+.5*m(L[0],L[2])+.5*m(L[1],L[3])+.4*m(Math.max(...w),Math.min(...w))})}
+  }}}
+  return out.sort((p,q)=>p.bad-q.bad).slice(0,60);
+}
+function homography(src,dst){
+  const M=[];src.forEach(([x,y],i)=>{const[u,v]=dst[i];M.push([x,y,1,0,0,0,-u*x,-u*y,u],[0,0,0,x,y,1,-v*x,-v*y,v])});
+  for(let c=0;c<8;c++){let p=c;for(let r=c+1;r<8;r++)if(Math.abs(M[r][c])>Math.abs(M[p][c]))p=r;[M[c],M[p]]=[M[p],M[c]];
+    if(Math.abs(M[c][c])<1e-9)return null;
+    for(let r=0;r<8;r++)if(r!==c){const f=M[r][c]/M[c][c];for(let k=c;k<9;k++)M[r][k]-=f*M[c][k]}}
+  return M.map((r,i)=>r[8]/r[i]);
+}
+function sampler(g,w,h,H){
+  const[a,b,c,d,e,f,p,q]=H;
+  return(x,y)=>{const z=p*x+q*y+1,u=(a*x+b*y+c)/z,v=(d*x+e*y+f)/z,i=Math.floor(u),j=Math.floor(v);
+    if(i<0||j<0||i>=w-1||j>=h-1)return 255;const s=u-i,t=v-j,k=j*w+i;
+    return(g[k]*(1-s)+g[k+1]*s)*(1-t)+(g[k+w]*(1-s)+g[k+w+1]*s)*t};
+}
+function structure(S){ // czy przy rogach widać rytm kresek (0..1)
+  let ok=0,n=0;for(const[x,y,dx,dy]of SIDES)for(const i of[0,1,2,3,NB-5,NB-4,NB-3,NB-2]){n++;
+    if(S(x+dx*(i+.5),y+dy*(i+.5))-S(x+dx*i,y+dy*i)>14&&S(x+dx*(i+.5),y+dy*(i+.5))-S(x+dx*(i+1),y+dy*(i+1))>14)ok++}
+  return ok/n;
+}
+/* odczyt boku z lokalnym dopasowaniem (wygięty papier) */
+function readSide(S,s){
+  const[x0,y0,dx,dy,P]=SIDES[s],tx=dx/P,ty=dy/P,nx=-ty,ny=tx; // styczna i normalna
+  const at=(i,a,n)=>S(x0+tx*(i*P+a)+nx*n,y0+ty*(i*P+a)+ny*n);
+  const As=[-.9,-.6,-.3,0,.3,.6,.9],Ns=[-1.2,-.8,-.4,0,.4,.8,1.2],m=As.length*Ns.length,sc=new Float32Array(NB*m);
+  for(let i=0;i<NB;i++)for(let a=0,k=0;a<As.length;a++)for(let b=0;b<Ns.length;b++,k++)
+    sc[i*m+k]=at(i,As[a]+P/2,Ns[b])-(at(i,As[a],Ns[b]-.6)+at(i,As[a],Ns[b]+.6))/2-.6*(Math.abs(As[a])+Math.abs(Ns[b]));
+  const bits=new Float32Array(NB),off=[],con=new Float32Array(NB),blk=[];
+  for(let i=0;i<NB;i++){
+    let best=-1e9,bk=0;for(let k=0;k<m;k++){let v=0;for(let j=Math.max(0,i-5);j<=Math.min(NB-1,i+5);j++)v+=sc[j*m+k];if(v>best){best=v;bk=k}}
+    const a=As[bk/Ns.length|0],b=Ns[bk%Ns.length],w1=(at(i,a-P/2,b)+at(i,a-P/2,b-1.6)+at(i,a-P/2,b+1.6))/3,w2=(at(i,a+P/2,b)+at(i,a+P/2,b-1.6)+at(i,a+P/2,b+1.6))/3;
+    const W=(w1+w2)/2,B=(at(i,a,b)*2+at(i,a,b-.5)+at(i,a,b+.5))/4,E=(at(i,a,b-1.65)+at(i,a,b+1.65))/2;
+    con[i]=Math.min(w1,w2)-B;off.push([a,b,best/11]);blk.push(B);
+    bits[i]=W-B>1?Math.max(-1,Math.min(1,2*(W-E)/(W-B)-1)):0;
+  }
+  const med=Array.from(con).sort((p,q)=>p-q)[NB*.6|0];let good=0;
+  for(let i=0;i<NB;i++){if(con[i]<Math.max(12,med*.45))bits[i]=0;else good++;if(PN[s][i])bits[i]=-bits[i]}
+  const D=off.map(([a,b])=>[tx*a+nx*b,ty*a+ny*b]);
+  return{bits,good:good/NB,med,D,blk:blk.sort((p,q)=>p-q)[NB>>2]};
+}
+const SUB=[[0,1,2,3],[0],[1],[2],[3],[0,1,2],[0,1,3],[0,2,3],[1,2,3],[0,1],[0,2],[0,3],[1,2],[1,3],[2,3]];
+function decodeFrame(R){
+  if(R.filter(r=>r.good>.3).length<1)return null;
+  /* Suma kontrolna (14 bitów) przy wielu próbach czasem przepuszcza zły kod. Dlatego sprawdzamy wszystkie zestawy boków: różne wyniki albo sprzeciw pozostałych boków = brak odczytu. */
+  const C=new Map();
+  for(const sub of SUB){
+    const v=new Float32Array(NB);let zero=0;for(const s of sub)for(let i=0;i<NB;i++)v[i]+=R[s].bits[i];
+    for(let i=0;i<NB;i++)if(!v[i])zero++;if(zero>3)continue;
+    const p=decode(Array.from(v,x=>x>0?1:0));if(!p)continue;const e=encode(p),k=e.join("");if(C.has(k)){C.get(k).hits++;continue}
+    let ok=0,n=0,sides=0;for(const r of R){let a=0,m=0;for(let i=0;i<NB;i++)if(Math.abs(r.bits[i])>.5){m++;if(r.bits[i]>0===!!e[i])a++}ok+=a;n+=m;if(m>=NB*.6&&a>=m*.96)sides++}
+    if(n<NB*.8||ok/n<=.78)continue;
+    let opp=0;for(let i=0;i<NB;i++){let f=0,g=0;for(const r of R)if(Math.abs(r.bits[i])>.5)r.bits[i]>0===!!e[i]?f++:g++;if(g>=2&&g>f)opp++}
+    C.set(k,{p,sides,opp,hits:1});
+  }
+  const c=[...C.values()].sort((a,b)=>b.sides-a.sides||b.hits-a.hits);
+  if(!c.length||c[1]&&c[1].sides>=c[0].sides||c[0].opp>(c[0].sides>1?12:3)||c[0].hits<2||(c[0].hits<3&&c[0].opp))return null;
+  return c[0].p;
+}
+/* ---- kółka ---- */
+/* przesunięcia kresek służą do korekty położenia kółek tylko tam, gdzie kreski zgadzają się z odczytanym kodem (nie są zabazgrane) */
+function trust(R,p){
+  const e=encode(p);return R.map(r=>{const D=r.D.map((d,i)=>{let n=0,k=0;for(let j=Math.max(0,i-5);j<=Math.min(NB-1,i+5);j++){k++;if(Math.abs(r.bits[j])>.4&&r.bits[j]>0===!!e[j])n++}return n>=k*.8?d:null});
+    let last=null;for(let i=0;i<NB;i++)D[i]?last=D[i]:D[i]=last;last=[0,0];for(let i=NB-1;i>=0;i--)D[i]?last=D[i]:D[i]=last;return{...r,D}});
+}
+function warpBy(S,R){
+  const u=(v,a,b)=>Math.max(0,Math.min(NB-1,Math.round((v-a)/(b-a)*(NB-1))));
+  return(x,y)=>{const T=R[0].D[u(x,M0,M1)],B=R[2].D[NB-1-u(x,M0,M1)],r=R[1].D[u(y,N0,N1)],l=R[3].D[NB-1-u(y,N0,N1)],s=(x-9.9)/190.2,t=(y-9.9)/277.2;
+    return[x+l[0]*(1-s)+r[0]*s+T[0]*(1-t)+B[0]*t,y+l[1]*(1-s)+r[1]*s+T[1]*(1-t)+B[1]*t]};
+}
+/* Zasada: czytnik nigdy nie zgaduje. Rząd dostaje stan:
+   ok – dokładnie jedno wyraźnie zamalowane kółko, reszta czysta; blank – wszystkie czyste;
+   multi – więcej niż jedno; faint – krzyżyk, blady ślad, wymazane, częściowo zamalowane;
+   stray – kreski wychodzą poza kółko (np. przekreślone); lost – nie widać wydrukowanych kółek. */
+const LINE=.17,SOFT=.035;
+const COS=[],SIN=[];for(let k=0;k<20;k++){COS.push(Math.cos(k*Math.PI/10));SIN.push(Math.sin(k*Math.PI/10))}
+/* quest: gdzie szukać kresek wychodzących z kółka; true = wszędzie poza prawą stroną (tam jest tekst), 2 = tylko z boków (nad kółkami są cyfry) */
+function bubbles(S,W,y,xs,black,quest){
+  const C=xs.map(x=>W(x,y));let bo=[0,0],bs=-1e9;
+  // dopasowanie do wydrukowanych okręgów (wygięty papier)
+  for(let dy=-1.2;dy<=1.21;dy+=.4)for(let dx=-1.2;dx<=1.21;dx+=.4){let v=0;for(const[cx,cy]of C)for(let k=0;k<20;k+=2)v+=S(cx+dx+3.5*COS[k],cy+dy+3.5*SIN[k])-S(cx+dx+2.6*COS[k],cy+dy+2.6*SIN[k]);
+    v=v/C.length/10-1.2*Math.hypot(dx,dy);if(v>bs){bs=v;bo=[dx,dy]}}
+  let ringMin=1;
+  const f=C.map(([a,b])=>{const cx=a+bo[0],cy=b+bo[1],ring=[];let edge=0;for(let k=0;k<20;k++){ring.push(S(cx+3.6*COS[k],cy+3.6*SIN[k]));edge+=S(cx+2.6*COS[k],cy+2.6*SIN[k])/20}
+    const paper=ring.slice().sort((p,q)=>p-q)[14],span=Math.max(20,paper-black),thr=paper-.38*span;let n=0,d=0,m=0,st=0;
+    for(let j=-1.8;j<=1.81;j+=.3)for(let i=-1.8;i<=1.81;i+=.3)if(i*i+j*j<=3.3){const v=S(cx+i,cy+j);n++;if(v<thr)d++;m+=v}
+    if(quest===true){const w=[];for(let g=54;g<=306;g+=6){const t=g*Math.PI/180;if(S(cx+3.65*Math.cos(t),cy+3.45*Math.sin(t))<paper-.42*span)w.push(g)}if(w.length>1&&w[w.length-1]-w[0]>=70)st+=2} // wychodzi poza kółko z dwóch stron
+    let hz=0;if(quest){let ln=0;for(let g=quest===true?48:-47;g<=(quest===true?312:227);g+=3){if(quest===2&&g>47&&g<133)continue;const t=g*Math.PI/180,c=Math.cos(t),q=Math.sin(t);if(paper-Math.max(S(cx+3.45*c,cy+3.45*q),S(cx+3.85*c,cy+3.85*q))>LINE*span)ln++}if(ln>=2)st+=2} // cienka kreska wychodząca z kółka = możliwe przekreślenie
+    if(quest===true)for(const g0 of[168,180,192]){let v=0;for(let g=g0-9;g<=g0+9;g+=4.5){const t=g*Math.PI/180,c=Math.cos(t),q=Math.sin(t);v+=(paper-Math.max(S(cx+3.5*c,cy+3.5*q),S(cx+3.9*c,cy+3.9*q)))/span/5}hz=Math.max(hz,v)}
+    ringMin=Math.min(ringMin,(paper-edge)/span);return{q:d/n,m:(paper-m/n)/span,st,hz}});
+  // rozmyte zdjęcie: kreska jest blada, więc porównujemy lewą stronę zamalowanego kółka z pozostałymi w rzędzie
+  if(quest===true){const h=f.map(a=>a.hz).sort((p,q)=>p-q)[1];f.forEach(a=>{if(a.q>=.55&&a.hz-h>SOFT)a.st+=2})}
+  const base=Math.min(...f.map(a=>a.m)),full=[],part=[];
+  f.forEach((a,i)=>{if(a.q>=.55)full.push(i);if(a.q>=.55?a.q<.74||a.m<.5:a.q>=.06||a.m-base>.09||a.m>.24)part.push(i)});
+  const why=ringMin<.05?"lost":full.length>1?"multi":part.length?"faint":f.some(a=>a.st>=2)?"stray":full.length?"ok":"blank";
+  return{pick:full.length===1?full[0]:-1,why,doubt:why!=="ok"&&why!=="blank",off:bo,f};
+}
+function crop(S,W,x0,y0,w,h,k){const o=new Uint8ClampedArray(w*k*h*k);for(let j=0;j<h*k;j++)for(let i=0;i<w*k;i++){const[a,b]=W(x0+i/k,y0+j/k);o[j*w*k+i]=S(a,b)}return{w:w*k,h:h*k,d:o}}
+function readBubbles(S,R,p){
+  R=trust(R,p);
+  const L=layoutOf(p),W=warpBy(S,R),black=[...R].sort((a,b)=>b.good-a.good)[0].blk,seq=(n,f)=>Array.from({length:n},(_,i)=>f(i));
+  const t=bubbles(S,W,TENS_Y,seq(4,digX),black,2),u=bubbles(S,W,UNIT_Y,seq(10,digX),black,2);
+  const sure=t.why==="ok"&&u.why==="ok",number=sure||(t.pick>=0&&u.pick>=0)?t.pick*10+u.pick:t.why==="blank"&&u.pick>0?u.pick:0;
+  const a=L.rows.map(r=>bubbles(S,W,r.c,seq(3,optX),black,true)),o=L.orows.map(r=>bubbles(S,W,r.by,seq(5,ptX),black,2)),crops={};
+  a.forEach((x,i)=>{if(x.why!=="ok")crops[i]=crop(S,W,95,L.rows[i].c-4.6,103,9,4)});
+  o.forEach((x,i)=>{if(x.why!=="ok")crops["o"+i]=crop(S,W,133,L.orows[i].by-7.5,65,11,4)});
+  if(!sure||!number)crops.num=crop(S,W,100,34,98,19,4);
+  const all=[t,u,...a,...o],vis=all.filter(x=>x.why!=="lost").length/all.length; // jaka część rzędów kółek jest na swoim miejscu
+  return{seen:vis,number,numberDoubt:!sure||!number,answers:a.map(x=>x.pick),why:a.map(x=>x.why),doubt:a.map(x=>x.doubt),open:o.map(x=>x.why==="ok"?x.pick/2:null),owhy:o.map(x=>x.why),crops};
+}
+/* Jedyna decyzja „czy wolno zapisać bez pytania nauczyciela” – używana przez aplikację i testy.
+   review: powody, dla których człowiek musi spojrzeć na kartkę. Pusta lista = pewny odczyt. */
+function verdict(r){
+  const review=[];if(!r.ok)return{auto:false,review:["unread"]};
+  if(r.two)review.push("two");if(r.forced)review.push("forced");if(r.numberDoubt)review.push("number");
+  const d=r.why.flatMap((w,i)=>w!=="ok"&&w!=="blank"?[i]:[]),b=r.why.flatMap((w,i)=>w==="blank"?[i]:[]);
+  if(d.length)review.push("marks");if(b.length)review.push("blanks");
+  if(d.length+b.length>=Math.max(3,r.n*.4))review.push("many");
+  if(r.open.some(x=>x===null))review.push("open");
+  return{auto:!review.length,review,marks:d,blanks:b};
+}
+/* forced: układ podany ręcznie, gdy ramka jest zniszczona */
+function readCard(g,w,h,forced){
+  const k=Math.max(1,Math.round(Math.max(w,h)/820)),[sg,sw,sh]=shrink(g,w,h,k),bin=binarize(sg,sw,sh);let seen=null,bestF=null;
+  const refine=p=>{ // środek ciężkości na pełnym obrazie
+    const cx=(p.x+.5)*k-.5,cy=(p.y+.5)*k-.5,r=Math.ceil(p.s*k*.85);let lo=255,hi=0;const x0=Math.max(0,cx-r|0),x1=Math.min(w-1,cx+r|0),y0=Math.max(0,cy-r|0),y1=Math.min(h-1,cy+r|0);
+    for(let y=y0;y<=y1;y+=2)for(let x=x0;x<=x1;x+=2){const v=g[y*w+x];if(v<lo)lo=v;if(v>hi)hi=v}
+    const thr=(lo+hi)/2,r2=p.s*k*.72;let n=0,sx=0,sy=0;for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)if(g[y*w+x]<thr&&Math.abs(x-cx)<r2&&Math.abs(y-cy)<r2){n++;sx+=x;sy+=y}
+    return n?[sx/n,sy/n]:[cx,cy]};
+  let got=null,gq=null;const inside=(Q,x,y)=>Q.every(([a,b],i)=>{const[c,d]=Q[(i+1)%4];return(c-a)*(y-b)-(d-b)*(x-a)>0});
+  for(let pass=0;pass<2;pass++){
+    const es=Math.max(3,Math.round(Math.max(sw,sh)*.007)),P=pass?blobs(erode(bin,sw,sh,es),sw,sh,es-1):blobs(bin,sw,sh,0);
+    for(const{q,r}of quads(P).slice(0,forced?14:60)){
+      if(got&&(q.some(p=>gq.includes(p))||inside(got.corners,(q.reduce((a,p)=>a+p.x,0)/4+.5)*k,(q.reduce((a,p)=>a+p.y,0)/4+.5)*k)))continue; // szukamy już tylko drugiej, osobnej kartki
+      let full=null;for(let rot=0;rot<4;rot++){
+        const ratio=rot%2?1/r:r;if(ratio>1.15)continue;       // q[0]-q[1] ma być krótszym bokiem
+        full=full||q.map(pass?p=>[(p.x+.5)*k-.5,(p.y+.5)*k-.5]:refine);
+        const c=[0,1,2,3].map(i=>full[(i+rot)%4]),H=homography(CORNERS,c);if(!H)continue;
+        const S=sampler(g,w,h,H);if(!forced&&structure(S)<.3)continue;if(!seen)seen=c;
+        const R=[0,1,2,3].map(s=>readSide(S,s));
+        const fp=forced?decodeFrame(R):null;if(forced&&!(fp&&cornersOk(R,fp))){const b=readBubbles(S,R,forced),v=b.seen*4+agree(R,forced)+R.reduce((a,x)=>a+x.good,0);if(!bestF||v>bestF.v)bestF={v,b,c};continue}
+        const p=fp||decodeFrame(R);if(!p||!cornersOk(R,p))continue;if(got){got.two=true;return got}
+        got=Object.assign({ok:true,corners:c,sides:R.map(x=>+x.good.toFixed(2)),pass},p,readBubbles(S,R,p));gq=q;break;
+      }
+    }
+    if(got)return got;if(bestF&&bestF.b.seen>.7)return Object.assign({ok:true,corners:bestF.c,forced:true},forced,bestF.b);
+  }
+  let m=0,hi=0;for(let i=0;i<sg.length;i++){m+=sg[i]}m/=sg.length;const hist=new Uint32Array(256);for(let i=0;i<sg.length;i++)hist[sg[i]]++;for(let v=255,c=0;v>=0;v--){c+=hist[v];if(c>sg.length*.05){hi=v;break}}
+  return{ok:false,corners:seen,why:hi<85?"dark":seen?"blur":"corners",light:hi};
+}
+/* każdy róg musi potwierdzić przynajmniej jeden z dwóch sąsiednich odcinków ramki; inaczej kółka czytałyby się z przesunięciem */
+function cornersOk(R,p){
+  const e=encode(p),K=14,m=(s,a)=>{let n=0;for(let i=a;i<a+K;i++){const b=R[s].bits[i];if(b&&b>0===!!e[i])n++}return n>=K*.75};
+  for(let c=0;c<4;c++)if(!m(c,0)&&!m((c+3)%4,NB-K))return false;return true;
+}
+function agree(R,p){const e=encode(p);let ok=0,n=1;for(const r of R)for(let i=0;i<NB;i++)if(Math.abs(r.bits[i])>.4){n++;if(r.bits[i]>0===!!e[i])ok++}return 8*ok/n}
+function toGray(d,w,h){const g=new Uint8Array(w*h);for(let i=0,j=0;i<g.length;i++,j+=4)g[i]=d[j]*77+d[j+1]*150+d[j+2]*29>>8;return g}
+
+const PHOTO_SIZES=[1800,2600,1300]; // kolejne próby: dłuższy bok zdjęcia w pikselach
+if(typeof module!=="undefined")module.exports={readCard,verdict,toGray,encode,decode,layoutOf,dashes,PHOTO_SIZES,CORNERS,FMT};
+/* ---- Web Worker ---- */
+if(typeof document==="undefined"&&typeof self!=="undefined"&&typeof importScripts==="function"){
+  let cv=null,cx=null;
+  self.onmessage=ev=>{const m=ev.data;let r;const t0=performance.now();
+    try{let w=m.w,h=m.h,d;
+      if(m.bmp){if(!cv||cv.width!==w||cv.height!==h){cv=new OffscreenCanvas(w,h);cx=cv.getContext("2d",{willReadFrequently:true})}cx.drawImage(m.bmp,0,0,w,h);m.bmp.close();d=cx.getImageData(0,0,w,h).data}
+      else d=new Uint8ClampedArray(m.buf);
+      r=readCard(toGray(d,w,h),w,h,m.forced)}catch(e){r={ok:false,err:String(e)}}
+    r.ms=performance.now()-t0;self.postMessage({id:m.id,r})};
+}

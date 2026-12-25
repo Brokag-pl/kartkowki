@@ -1,0 +1,99 @@
+/* Import pytań: wklejanie z Excela, CSV i XLSX (bez bibliotek), szablon XLSX */
+"use strict";
+function parseSep(t,sep){
+  t=t.replace(/^\ufeff/,"").replace(/\r\n?/g,"\n");
+  if(!sep){const l=t.split("\n",1)[0],c=s=>l.split(s).length;sep=l.includes("\t")?"\t":c(";")>=c(",")?";":","}
+  const rows=[];let r=[],c="",q=false,st=true;
+  for(let i=0;i<t.length;i++){const ch=t[i];
+    if(q){if(ch==='"'){if(t[i+1]==='"'){c+='"';i++}else q=false}else c+=ch}
+    else if(ch==='"'&&st&&(sep!=="\t"||closes(t,i,sep))){q=true;st=false}
+    else if(ch===sep){r.push(c);c="";st=true}else if(ch==="\n"){r.push(c);rows.push(r);r=[];c="";st=true}else{c+=ch;st=false}}
+  if(c||r.length){r.push(c);rows.push(r)}
+  return rows;
+}
+// w tekście z tabulatorami cudzysłów bywa zwykłym znakiem: cytat uznajemy tylko, gdy kończy komórkę
+function closes(t,i,sep){for(let j=i+1;j<t.length;j++)if(t[j]==='"'){if(t[j+1]==='"'){j++;continue}return j+1>=t.length||t[j+1]===sep||t[j+1]==="\n"}return false}
+async function unzip(buf){
+  const d=new DataView(buf),u=new Uint8Array(buf);let e=u.length-22;while(e>=0&&d.getUint32(e,true)!==0x06054b50)e--;if(e<0)throw Error("To nie jest plik .xlsx");
+  let p=d.getUint32(e+16,true);const n=d.getUint16(e+10,true),F={},dec=new TextDecoder();
+  for(let i=0;i<n;i++){if(d.getUint32(p,true)!==0x02014b50)throw Error("Uszkodzony plik .xlsx");const m=d.getUint16(p+10,true),cs=d.getUint32(p+20,true),nl=d.getUint16(p+28,true),xl=d.getUint16(p+30,true),cl=d.getUint16(p+32,true),lo=d.getUint32(p+42,true),name=dec.decode(u.subarray(p+46,p+46+nl));
+    F[name.replace(/^\//,"")]={m,cs,lo};p+=46+nl+xl+cl}
+  return{names:Object.keys(F),async text(name){const f=F[name];if(!f)return null;const s=f.lo+30+d.getUint16(f.lo+26,true)+d.getUint16(f.lo+28,true),raw=u.subarray(s,s+f.cs);
+    if(f.m===0)return dec.decode(raw);if(f.m!==8)throw Error("Nieobsługiwana kompresja pliku");
+    if(typeof DecompressionStream==="undefined")throw Error("Ta przeglądarka nie otwiera plików .xlsx. Skopiuj komórki w Excelu i wklej je w pole.");
+    return new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).text()}};
+}
+async function readXlsx(buf){
+  const h=new Uint8Array(buf.slice(0,4));if(h[0]===0xD0&&h[1]===0xCF)throw Error("To jest stary format .xls albo plik z hasłem. W Excelu wybierz „Zapisz jako” i format .xlsx.");
+  const z=await unzip(buf),X=s=>new DOMParser().parseFromString(s,"application/xml"),els=(n,t)=>[...n.getElementsByTagNameNS("*",t)];
+  const ss=await z.text("xl/sharedStrings.xml"),txt=n=>els(n,"t").filter(t=>!t.closest||!t.parentNode||t.parentNode.localName!=="rPh").map(t=>t.textContent).join(""),S=ss?els(X(ss),"si").map(txt):[];
+  let path="xl/worksheets/sheet1.xml";
+  try{const wb=X(await z.text("xl/workbook.xml")),id=[...els(wb,"sheet")[0].attributes].find(a=>a.localName==="id"&&a.name!=="sheetId").value,rel=els(X(await z.text("xl/_rels/workbook.xml.rels")),"Relationship").find(r=>r.getAttribute("Id")===id).getAttribute("Target");path=rel[0]==="/"?rel.slice(1):"xl/"+rel}catch(e){}
+  const sh=await z.text(path)||await z.text(z.names.find(n=>/worksheets\/.*\.xml$/.test(n))||"");if(!sh)throw Error("W pliku nie ma arkusza");
+  const rows=[];els(X(sh),"row").forEach((r,ri)=>{const o=[],n=+r.getAttribute("r")||ri+1;els(r,"c").forEach((c,ci)=>{const ref=(c.getAttribute("r")||"").replace(/\d/g,"");let k=ci;if(ref){k=0;for(const ch of ref)k=k*26+ch.charCodeAt(0)-64;k--}
+    const t=c.getAttribute("t"),v=els(c,"v")[0];o[k]=t==="s"?S[+v?.textContent]||"":t==="inlineStr"?txt(c):t==="e"?"":v?v.textContent:""});
+    while(rows.length<n-1)rows.push([]);rows.push(Array.from(o,x=>x??""))});
+  return rows;
+}
+const CRCT=(()=>{const t=new Uint32Array(256);for(let i=0;i<256;i++){let c=i;for(let k=0;k<8;k++)c=c&1?c>>>1^0xEDB88320:c>>>1;t[i]=c>>>0}return t})();
+function crc32(u){let c=~0;for(const b of u)c=c>>>8^CRCT[(c^b)&255];return~c>>>0}
+function zipStore(files){
+  const enc=new TextEncoder(),out=[],cd=[];let off=0;
+  for(const[n,t]of files){const nb=enc.encode(n),b=enc.encode(t),c=crc32(b),h=new DataView(new ArrayBuffer(30)),e=new DataView(new ArrayBuffer(46));
+    h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,0x800,true);h.setUint16(12,0x21,true);h.setUint32(14,c,true);h.setUint32(18,b.length,true);h.setUint32(22,b.length,true);h.setUint16(26,nb.length,true);
+    e.setUint32(0,0x02014b50,true);e.setUint16(4,20,true);e.setUint16(6,20,true);e.setUint16(8,0x800,true);e.setUint16(14,0x21,true);e.setUint32(16,c,true);e.setUint32(20,b.length,true);e.setUint32(24,b.length,true);e.setUint16(28,nb.length,true);e.setUint32(42,off,true);
+    out.push(new Uint8Array(h.buffer),nb,b);cd.push(new Uint8Array(e.buffer),nb);off+=30+nb.length+b.length}
+  const cl=cd.reduce((a,x)=>a+x.length,0),z=new DataView(new ArrayBuffer(22));z.setUint32(0,0x06054b50,true);z.setUint16(8,files.length,true);z.setUint16(10,files.length,true);z.setUint32(12,cl,true);z.setUint32(16,off,true);
+  return new Blob([...out,...cd,new Uint8Array(z.buffer)],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
+}
+function makeXlsx(rows,widths,name="Pytania"){
+  const N="http://schemas.openxmlformats.org/",H='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',col=i=>String.fromCharCode(65+i);
+  const cell=(v,i,r)=>`<c r="${col(i)}${r}" t="inlineStr"${r===1?' s="1"':""}><is><t xml:space="preserve">${esc(v)}</t></is></c>`;
+  return zipStore([
+    ["[Content_Types].xml",H+`<Types xmlns="${N}package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`],
+    ["_rels/.rels",H+`<Relationships xmlns="${N}package/2006/relationships"><Relationship Id="rId1" Type="${N}officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
+    ["xl/workbook.xml",H+`<workbook xmlns="${N}spreadsheetml/2006/main" xmlns:r="${N}officeDocument/2006/relationships"><sheets><sheet name="${esc(name)}" sheetId="1" r:id="rId1"/></sheets></workbook>`],
+    ["xl/_rels/workbook.xml.rels",H+`<Relationships xmlns="${N}package/2006/relationships"><Relationship Id="rId1" Type="${N}officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="${N}officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`],
+    ["xl/styles.xml",H+`<styleSheet xmlns="${N}spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFDCE6F7"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/></cellXfs></styleSheet>`],
+    ["xl/worksheets/sheet1.xml",H+`<worksheet xmlns="${N}spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${widths.map((w,i)=>`<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join("")}</cols><sheetData>${rows.map((r,i)=>`<row r="${i+1}">${r.map((v,j)=>v===""?"":cell(v,j,i+1)).join("")}</row>`).join("")}</sheetData></worksheet>`]]);
+}
+const COLS=["Pytanie","Poprawna odpowiedź","Błędna 1","Błędna 2","Dział","Poziom","Wskazówka","Źródło","Poddział"];
+const TEMPLATE=[COLS,
+  ["She ___ to school every day.","goes","go","going","Czasy teraźniejsze i przeszłe","B1","He/she/it: końcówka -s","Własne","Present simple"],
+  ["I have lived here ___ 2015.","since","for","from","Przyimki","B1","","Podręcznik, s. 12",""],
+  ["When I was a child, I ___ (grać w szachy) every Sunday.","used to play chess; would play chess; played chess","","","Czasy teraźniejsze i przeszłe","B2","Zadanie otwarte: bez błędnych odpowiedzi","",""],
+  ["By the time we arrived, the film ___ (START).","had started","","","Czasy teraźniejsze i przeszłe","B2","","",""],
+  ["„Żałuję, że nie mieszkam bliżej szkoły.”","I wish I lived closer to school.; I wish I lived nearer to school.","","","I wish / nierealna przeszłość","B2","","",""]];
+const HMAP={q:["pytanie","tresc","question","q","zdanie"],c:["poprawnaodpowiedz","poprawna","poprawne","odpowiedz","odpowiedzi","correct","answers"],w1:["bledna1","blednaodpowiedz1","bledna","wrong1"],w2:["bledna2","blednaodpowiedz2","wrong2"],topic:["dzial","temat","kategoria","topic"],level:["poziom","level"],hint:["wskazowka","podpowiedz","hint"],src:["zrodlo","zrodlothomsonmartinet","source","ref"],sub:["poddzial","podkategoria","sub"]};
+const flat=s=>String(s||"").toLowerCase().replace(/ł/g,"l").normalize("NFD").replace(/[^a-z0-9]/g,"");
+const clean=s=>String(s??"").replace(/[\s\u00a0]+/g," ").trim();
+const keyOf=q=>clean(q.q).toLowerCase().replace(/_{2,}/g,"_").replace(/[’‘]/g,"'").replace(/[^\p{L}\p{N}_' ]/gu,"").replace(/ +/g," ").trim()+"|"+(q.open?"o":clean(q.correct).toLowerCase());
+const normGap=s=>s.replace(/_{2,}|\.{4,}|…{2,}/g,"___").replace(/(^|\s)_(?=\s|$|[.,?!])/g,"$1___").replace(/(^|\s)(\.{3}|…)(?=\s)/g,(m,a)=>a+"___");
+function openType(q){if(!/___/.test(q))return"translation";const m=q.match(/\(([^)]*)\)/);return m&&m[1]===m[1].toUpperCase()&&/^[\x20-\x7e]+$/.test(m[1])?"verb_form":m?"polish_phrase":"verb_form"}
+/* sprawdza jedno pytanie; zwraca listę błędów po polsku */
+function checkQ(q){
+  const e=[];if(!q.q)e.push("brak treści pytania");
+  const all=[q.q,...(q.open?q.answers:[q.correct,...q.wrong]),q.hint||"",typeof q.ref==="string"?q.ref:""];
+  if((q.q.match(/_{2,}/g)||[]).length>1)e.push("w pytaniu ma być tylko jedna luka ___");
+  if(q.open){if(!q.answers.length)e.push("brak wzorcowej odpowiedzi");if(q.q&&!fitOpen(q.q))e.push("pytanie jest za długie, żeby zmieścić się na karcie")}
+  else{if(!q.correct)e.push("brak poprawnej odpowiedzi");if(q.wrong.length<2||q.wrong.some(x=>!x))e.push("potrzebne są dwie błędne odpowiedzi (albo żadna, jeśli to zadanie otwarte)");
+    const o=[q.correct,...q.wrong].filter(Boolean).map(x=>x.toLowerCase());if(new Set(o).size<o.length)e.push("odpowiedzi się powtarzają");
+    if(q.q&&!fitQ(q.q))e.push("pytanie jest za długie, żeby zmieścić się na karcie");[q.correct,...q.wrong].forEach(x=>{if(x&&!fitO("B) "+x))e.push(`odpowiedź „${x}” jest za długa`)})}
+  const b=all.map(badChar).find(Boolean);if(b)e.push(`znaku „${b}” nie da się wydrukować`);
+  return e;
+}
+/* rows -> [{row,q,err[],dup}] ; def={topic,sub,level}, resolve(dział,poddział,def)->[dział,poddział] */
+function rowsToQuestions(rows,def,resolve,known){
+  const out=[];let map=null,seen=new Set(known);
+  rows.forEach((r,i)=>{r=r.map(clean);if(!r.some(Boolean))return;
+    if(!map){const h=r.map(flat),m={};for(const k in HMAP){const j=h.findIndex(x=>x&&HMAP[k].includes(x));if(j>=0)m[k]=j}
+      if(m.q!==undefined&&m.c!==undefined){map=m;return}
+      map={q:0,c:1,w1:2,w2:3,topic:4,level:5,hint:6,src:7,sub:8}}
+    const v=k=>map[k]===undefined?"":r[map[k]]||"",w=[v("w1"),v("w2")].filter(Boolean),open=!w.length,lv=v("level").toUpperCase().replace(/\s/g,"");
+    const[tp,sb]=resolve(v("topic"),v("sub"),def),q={open,level:lv||def.level,topic:tp,sub:sb,q:normGap(v("q")),hint:v("hint"),ref:v("src")};
+    if(open){q.type=openType(q.q);q.answers=v("c").split(";").map(clean).filter(Boolean)}else{q.correct=v("c");q.wrong=w}
+    const err=checkQ(q);if(!["B1","B2"].includes(q.level))err.push(`poziom „${v("level")}”: wpisz B1 albo B2`);
+    const k=keyOf(q),dup=!err.length&&seen.has(k);if(!err.length)seen.add(k);out.push({row:i+1,q,err,dup})});
+  return out;
+}
+async function decodeText(buf){try{return new TextDecoder("utf-8",{fatal:true}).decode(buf)}catch(e){return new TextDecoder("windows-1250").decode(buf)}}

@@ -1,0 +1,7 @@
+bank/
+dist/
+test/out/
+__pycache__/
+*.pyc
+haslo*
+atlas.html

@@ -1,0 +1,40 @@
+# Historia projektu
+
+Dopisywana po każdym etapie. Najnowsze na dole.
+
+## 1. Pierwsza wersja
+Kartkówka z czasowników nieregularnych: 12 zadań jednokrotnego wyboru, karty odpowiedzi
+i odczyt ze zdjęcia.
+
+## 2. Rozbudowa
+Numer z dziennika zamiast imienia i nazwiska, zapis do PDF, własne zestawy, tytuł,
+dwie wersje (A i B) na jednej kartce A4.
+
+## 3. Nowy projekt interfejsu
+Większy tekst i przyciski, przykład do każdego polecenia, skanowanie na żywo z dźwiękiem
+i wibracją, sesje wyników, progi ocen, zadania półotwarte oceniane ręcznie co 0,5 pkt.
+
+## 4. Baza pytań
+Poziomy B1/B2, 65 podkategorii: 2784 pytania zamknięte i 145 półotwartych. Zdania własne,
+z odesłaniami do ćwiczeń Thomsona i Martinet. Około 1300 wariantów sprawdzono tylko automatycznie.
+
+## 5. Odporność odczytu
+Próbki zabezpieczeń; wybrany kod w ramce wokół karty oraz ręczny wybór numeru i wersji.
+
+## 6. Publikacja
+GitHub Pages na Androida. Baza tylko zaszyfrowana. Nazwa „Kartkówka 2.0”,
+ikona z płaczącym uczniem.
+
+## 7. Działająca aplikacja
+Zbudowana z pełną bazą. Testy autora na symulowanych zdjęciach: 399/400 kart odczytanych
+dobrze, 1 nieodczytana, 0 błędnie; 2400 kart ze złymi zaznaczeniami bez cichych błędów.
+Nie sprawdzono na prawdziwym telefonie ani wydruku.
+
+## 8. Niezależne testy i poprawki
+Inny model niż autor kodu sprawdził aplikację na symulowanych zdjęciach. Przed poprawkami
+28 cichych błędów na 6000 (przekreślone odpowiedzi uznane za ważne). Po poprawkach 0 na 8000
+nowych zdjęć (górna granica 95%: około 4 na 10 000). Poprawiono też kod w ramce, dwie kartki
+w kadrze, powtórzony numer i komunikat o pełnej pamięci. Szczegóły: `docs/TESTY.md`.
+
+## Do sprawdzenia
+Prawdziwy telefon, drukarka, papier i pismo uczniów.
