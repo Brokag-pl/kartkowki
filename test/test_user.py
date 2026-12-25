@@ -15,7 +15,7 @@ seen=lambda g,t:g.get_by_text(re.compile(t)).first.is_visible()
 def wait(g,t,ms=20000):g.get_by_text(re.compile(t)).first.wait_for(timeout=ms)
 def send(g,im,name='u.jpg'):
     cv2.imwrite(str(OUT/name),im)
-    with g.expect_file_chooser() as c:B(g,'Ze zdjęcia').click()
+    with g.expect_file_chooser() as c:B(g,'Z galerii').click()
     c.value.set_files(str(OUT/name))
 def upload(g,b,data,name):
     (OUT/name).write_bytes(data)
@@ -37,7 +37,7 @@ def main():
   with sync_playwright() as p:
     br=p.chromium.launch(args=['--use-fake-device-for-media-stream']);cx=br.new_context(**PH);g=page(cx)
     # 1. skanowanie, zanim cokolwiek przygotowano
-    B(g,'Skanuj').click();B(g,'Zacznij').click();wait(g,'Brak zgody na aparat|Nie udało się włączyć');T('odmowa aparatu: co zrobić',seen(g,'Zezwól na aparat|użyj „Ze zdjęcia”'));shot(g,'brak-zgody')
+    B(g,'Skanuj').click();B(g,'Zacznij').click();wait(g,'Brak zgody na aparat|Nie udało się włączyć');T('odmowa aparatu: co zrobić',seen(g,'Zezwól na aparat|użyj „Z galerii”'));shot(g,'brak-zgody')
     pc=page(br.new_context(**PH));c1=cardof(pc,[10,0,True,5,'B2']);c2=cardof(pc,[10,0,True,6,'B1']);co=cardof(pc,[5,5,True,7,'mix'])
     key=c1[0]['info']['p']['key'];S="Object.values(D.ses)[0].res"
     a1=clean(c1[0],7,key);send(g,a1);wait(g,'Wynik zapisany');T('kartka nieznanego testu: ocena z ramki 10/10',seen(g,r'10/10') and seen(g,'Ocena pochodzi z klucza w ramce'))
@@ -52,7 +52,7 @@ def main():
     # 5. dwie kartki, śmieci, pusty plik, brak kartki
     two=np.hstack([cv2.resize(a1,(900,1200)),cv2.resize(clean(c1[1],11,key),(900,1200))]);send(g,two);wait(g,'dwie kartki');shot(g,'dwie-kartki');T('dwie kartki: nic nie zapisano',g.evaluate(f'!{S}[11]'));B(g,'Rozumiem').click()
     (OUT/'u.jpg').write_bytes(b'to nie jest obraz')
-    with g.expect_file_chooser() as c:B(g,'Ze zdjęcia').click()
+    with g.expect_file_chooser() as c:B(g,'Z galerii').click()
     c.value.set_files(str(OUT/'u.jpg'));wait(g,'Nie udało się otworzyć zdjęcia');T('uszkodzone zdjęcie: komunikat',True);B(g,'Rozumiem').click()
     send(g,np.full((1600,1200,3),200,np.uint8));wait(g,'Nie rozpoznałem kartki');T('zdjęcie bez kartki: wskazówka i „nic nie zapisano”',seen(g,'Nic nie zostało zapisane'));shot(g,'brak-kartki');B(g,'Spróbuj').click()
     # 6. klucz w ramce inny niż znany

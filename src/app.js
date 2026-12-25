@@ -368,17 +368,17 @@ async function decodeSrc(src,w,h,forced){
 SC.camera=a=>{if(!openList(sid))return gone();const s=D.ses[sid],f=a.f;
   return`<div class="bar"><h1>${esc(s.name)}<small>Zeskanowano: ${kart(recs(s).length)}</small></h1></div><div class="view"><video id="vid" playsinline muted autoplay></video><svg class="ov" id="ov" preserveAspectRatio="xMidYMid meet"></svg></div>
   <div class="hint" aria-live="polite"><span id="ht">Pokaż całą kartkę z 4 czarnymi rogami</span><small id="hs">${f?`Tryb ręczny: test nr ${f.num}, wersja ${"AB"[f.ver]}`:"Zdjęcie zrobi się samo."}</small></div>
-  <div class="ft">${btn("Włącz latarkę","bolt",()=>{const t=stream&&stream.getVideoTracks()[0];if(!t)return;torch=!torch;t.applyConstraints({advanced:[{torch}]}).then(()=>{$("tb").querySelector("span").textContent=torch?"Wyłącz latarkę":"Włącz latarkę"},()=>{torch=false;hint("Latarka nie działa w tym telefonie")})},"",'id="tb" hidden')}${btn("Ze zdjęcia","img",()=>photo())}${btn("Nie czyta?","help",()=>go("help",{scan:1}))}${btn("Zakończ","ok",()=>go("session",{id:sid},true))}</div>`};
+  <div class="ft">${btn("Włącz latarkę","bolt",()=>{const t=stream&&stream.getVideoTracks()[0];if(!t)return;torch=!torch;t.applyConstraints({advanced:[{torch}]}).then(()=>{$("tb").querySelector("span").textContent=torch?"Wyłącz latarkę":"Włącz latarkę"},()=>{torch=false;hint("Latarka nie działa w tym telefonie")})},"",'id="tb" hidden')}${btn("Aparat telefonu","cam",()=>photo(true))}${btn("Z galerii","img",()=>photo())}${btn("Nie czyta?","help",()=>go("help",{scan:1}))}${btn("Zakończ","ok",()=>go("session",{id:sid},true))}</div>`};
 SC.camera.after=()=>startCam();
 const WHYS={dark:["Za ciemno","Włącz światło albo latarkę."],blur:["Widzę rogi, ale obraz jest nieostry","Podejdź bliżej, trzymaj telefon spokojnie, unikaj odblasku."],corners:["Pokaż całą kartkę z 4 czarnymi rogami","Zdjęcie zrobi się samo."]};
 const hint=(t,s)=>{if(cur.name==="camera"&&$("ht")){if($("ht").textContent!==t)$("ht").textContent=t;if(s!==undefined)$("hs").textContent=s}};
 async function startCam(){
   camOn=true;clearTimeout(idle);const my=++seq,v=$("vid");
   if(!stream||!stream.active){
-    if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)return hint("Podgląd na żywo jest tu niedostępny","Użyj przycisku „Ze zdjęcia”.");
+    if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)return hint("Podgląd na żywo jest tu niedostępny","Użyj przycisku „Z galerii”.");
     try{const s=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:"environment"},width:{ideal:1920},height:{ideal:1080},resizeMode:{ideal:"none"},frameRate:{ideal:30,max:30}}});if(my!==seq||!camOn){s.getTracks().forEach(t=>t.stop());return}stream=s;torch=false;
       try{const t=s.getVideoTracks()[0],c=t.getCapabilities?t.getCapabilities():{};if(c.focusMode&&c.focusMode.includes("continuous"))await t.applyConstraints({advanced:[{focusMode:"continuous"}]})}catch(e){}}
-    catch(e){return hint(e.name==="NotAllowedError"?"Brak zgody na aparat":"Nie udało się włączyć aparatu",e.name==="NotAllowedError"?"Zezwól na aparat w ustawieniach strony albo użyj „Ze zdjęcia”.":"Zamknij inne aplikacje z aparatem albo użyj „Ze zdjęcia”.")}
+    catch(e){return hint(e.name==="NotAllowedError"?"Brak zgody na aparat":"Nie udało się włączyć aparatu",e.name==="NotAllowedError"?"Zezwól na aparat w ustawieniach strony albo użyj „Z galerii”.":"Zamknij inne aplikacje z aparatem albo użyj „Z galerii”.")}
   }
   if(my!==seq||cur.name!=="camera")return;v.srcObject=stream;v.play().catch(()=>{});
   const t=stream.getVideoTracks()[0],c=t.getCapabilities?t.getCapabilities():{};if(c.torch){$("tb").hidden=false;$("tb").querySelector("span").textContent=torch?"Wyłącz latarkę":"Włącz latarkę"}
@@ -386,7 +386,7 @@ async function startCam(){
 }
 function pauseCam(keep){camOn=false;seq++;clearTimeout(idle);if(keep)idle=setTimeout(stopCam,45000);else stopCam()} // po 45 s bez skanowania aparat się wyłącza
 function stopCam(){camOn=false;seq++;clearTimeout(idle);if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}torch=false;if(wk&&!wres.size){wk.terminate();wk=null}}
-document.addEventListener("visibilitychange",()=>{if(document.hidden){if(cur.name==="camera"||stream)stopCam()}else if(cur.name==="camera")startCam()});
+document.addEventListener("visibilitychange",()=>{if(document.hidden){if(cur.name==="camera"||stream)stopCam()}else if(cur.name==="camera"&&!picking)startCam()});
 let gone0=0,hist=[],failT=0;
 /* dwie zgodne klatki = odczyt; gdy klatki się różnią (blady ślad), po czterech różniące się rzędy idą do decyzji nauczyciela */
 function settle(r){
@@ -396,8 +396,10 @@ function settle(r){
   r.answers.forEach((_,i)=>{if(hist.some(h=>h.answers[i]!==r.answers[i]||h.why[i]!==r.why[i])){if(o.why[i]==="ok"||o.why[i]==="blank")o.why[i]="faint";o.answers[i]=-1;if(o.guess)o.guess=o.guess.map((g,j)=>j===i?-1:g)}});
   r.open.forEach((_,i)=>{if(hist.some(h=>h.open[i]!==r.open[i]))o.open[i]=null});if(hist.some(h=>h.number!==r.number||h.numberDoubt!==r.numberDoubt)){o.number=0;o.numberDoubt=true}return o;
 }
-/* każda kartka: po złapaniu w podglądzie pełne zdjęcie z matrycy (z ustawieniem ostrości), bo klatka wideo bywa poruszona */
+/* pełne zdjęcie z matrycy tylko wtedy, gdy podgląd ma cokolwiek do sprawdzenia; czysta kartka zapisuje się od razu */
 const doubts=r=>r.why.filter(w=>w!=="ok"&&w!=="blank").length+(r.numberDoubt?1:0)+r.open.filter(x=>x===null).length;
+const needPhoto=r=>r.numberDoubt||r.why.some(w=>w!=="ok")||r.open.some((x,i)=>x===null&&!(r.owhy&&r.owhy[i]==="blank"));
+const PHOTO_W=4032; // około 12 MP, jak domyślnie w aparacie telefonu; bez podania rozmiaru Chrome sam wybiera i bywa to mało albo 50 MP
 /* rozstrzyga zdjęcie, bo jest ostrzejsze; gdy zdjęcie i podgląd pewnie mówią co innego, decyduje nauczyciel */
 function merge(v,p){
   const o={...p,answers:p.answers.slice(),why:p.why.slice(),open:p.open.slice(),crops:{...v.crops,...p.crops}},sure=w=>w==="ok"||w==="blank";
@@ -408,17 +410,19 @@ function merge(v,p){
   return o;
 }
 async function still(z,forced,alive){
-  const t=stream&&stream.getVideoTracks()[0];if(!t||typeof ImageCapture==="undefined")return z;
-  let best=null;
-  for(let n=0;n<2&&alive()&&(!best||doubts(best));n++){ // drugie zdjęcie tylko, gdy pierwsze budzi wątpliwości
-    hint("Robię ostre zdjęcie…","Trzymaj nieruchomo.");
-    try{await new Promise(q=>setTimeout(q,450));
-      const ic=new ImageCapture(t);let po={};try{const c=await ic.getPhotoCapabilities();if(c.fillLightMode&&c.fillLightMode.includes("off"))po={fillLightMode:"off"}}catch(e){} // flesz robi odblaski
-      const blob=await Promise.race([ic.takePhoto(po),new Promise((_,no)=>setTimeout(()=>no(new Error("czas")),6000))]);
+  const t=stream&&stream.getVideoTracks()[0];if(!t||typeof ImageCapture==="undefined"||!needPhoto(z))return z;
+  hint("Robię ostre zdjęcie…","Trzymaj nieruchomo.");
+  let best=null;const t0=performance.now();
+  for(let n=0;n<2&&alive()&&!best;n++){ // drugie zdjęcie tylko, gdy z pierwszego nie dało się nic odczytać
+    try{await new Promise(q=>setTimeout(q,150));
+      const ic=new ImageCapture(t);let po={};try{const c=await ic.getPhotoCapabilities(),W=c.imageWidth,H=c.imageHeight;if(c.fillLightMode&&c.fillLightMode.includes("off"))po.fillLightMode="off"; // flesz robi odblaski
+        if(W&&W.max&&H&&H.max){po.imageWidth=Math.min(W.max,PHOTO_W);po.imageHeight=Math.min(H.max,Math.round(po.imageWidth*.75))}}catch(e){}
+      const take=o=>Promise.race([ic.takePhoto(o),new Promise((_,no)=>setTimeout(()=>no(new Error("czas")),6000))]);
+      let blob;try{blob=await take(po)}catch(e){if(!po.imageWidth||e.message==="czas")throw e;delete po.imageWidth;delete po.imageHeight;blob=await take(po)} // telefon nie przyjął rozmiaru
       const b=await createImageBitmap(blob,{imageOrientation:"from-image"});let r=null;
       for(const m of PHOTO_SIZES){const k=Math.min(1,m/Math.max(b.width,b.height)),x=await decodeSrc(b,Math.round(b.width*k),Math.round(b.height*k),forced);
-        if(x.ok&&!x.two&&x.num===z.num&&x.uid===z.uid&&x.ver===z.ver&&same(x.key,z.key)&&(!r||doubts(x)<doubts(r)))r=x;if(k===1||r&&!doubts(r))break}
-      b.close();if(r&&(!best||doubts(r)<doubts(best)))best=r;
+        if(x.ok&&!x.two&&x.num===z.num&&x.uid===z.uid&&x.ver===z.ver&&same(x.key,z.key)&&(!r||doubts(x)<doubts(r)))r=x;if(k===1||r&&(!doubts(r)||m!==PHOTO_SIZES[0]))break} // trzeci rozmiar tylko, gdy dwa pierwsze nic nie dały
+      STATS.photo={w:b.width,h:b.height,ms:performance.now()-t0};b.close();best=r;
     }catch(e){break}
   }
   return best?merge(z,best):z;
@@ -442,11 +446,14 @@ async function loop(my){
 }
 function overlay(r,w,h){const o=$("ov");if(!o)return;o.setAttribute("viewBox",`0 0 ${w} ${h}`);const p=r.corners?r.corners.map(c=>c.map(x=>x.toFixed(0)).join(" ")).join("L"):"",s=Math.max(w,h)/150;o.innerHTML=p?`<path d="M${p}z" fill="none" stroke="#0b2e1a" stroke-width="${s*1.8}"/><path d="M${p}z" fill="none" stroke="${r.ok?"#4dff9a":"#ffd23f"}" stroke-width="${s}"/>`:""}
 function signal(){if(D.set.sound)playTone(D.set.tone,D.set.vol);if(D.set.vib)buzz(D.set.vibp)}
-async function photo(){
-  const forced=cur.a.f;camOn=false;seq++;const f=await pick("image/*");if(!f){if(cur.name==="camera")startCam();return}
+let picking=false; // po powrocie z aparatu albo galerii podgląd nie może ruszyć w trakcie czytania zdjęcia
+async function photo(cam){
+  if(cam)stopCam();picking=true;
+  const forced=cur.a.f;camOn=false;seq++;const f=await pick("image/*",cam);if(!f){picking=false;if(cur.name==="camera")startCam();return}
   hint("Odczytuję zdjęcie…","");let r=null;
   try{const b=await createImageBitmap(f,{imageOrientation:"from-image"});for(const m of[1800,2600,1300]){const k=Math.min(1,m/Math.max(b.width,b.height));r=await decodeSrc(b,Math.round(b.width*k),Math.round(b.height*k),forced);if(r.ok||k===1)break}b.close()}
-  catch(e){await info("Nie udało się otworzyć zdjęcia","Spróbuj zdjęcia w formacie JPG.");if(cur.name==="camera")startCam();return}
+  catch(e){picking=false;await info("Nie udało się otworzyć zdjęcia","Spróbuj zdjęcia w formacie JPG.");if(cur.name==="camera")startCam();return}
+  picking=false;
   if(cur.name!=="camera")return;if(r&&r.ok&&r.two){await info("Na zdjęciu są dwie kartki","Zrób zdjęcie tylko jednej kartki. Arkusz A4 rozetnij na pół albo zasłoń drugą połowę. Nic nie zostało zapisane.");if(cur.name==="camera")startCam();return}
   if(r&&r.ok)return found(r);
   const why=r&&r.why==="dark"?"Zdjęcie jest za ciemne. Włącz światło albo lampę błyskową i spróbuj jeszcze raz.":r&&r.corners?"Widzę cztery rogi, ale ramka jest nieczytelna. Zrób ostrzejsze zdjęcie z bliska, bez odblasku.":"Na zdjęciu muszą być wszystkie cztery czarne rogi jednej kartki. Zrób je z góry, na innym tle niż białe.";
@@ -522,8 +529,8 @@ SC.manual=a=>{const s=openList(a.sid||sid);if(!s)return gone();const T=new Map()
 SC.help=a=>{const d=(t,l,x="")=>`<details class="box"${x}><summary>${t}</summary><ul>${l.map(i=>`<li>${i}</li>`).join("")}</ul></details>`,n=sess().reduce((k,s)=>k+recs(s).length,0);
   return`${bar(a.scan?"Kartka się nie czyta":"Pomoc – coś nie działa")}<div class="bd">
   ${a.scan?`<div class="box"><div><b>Najczęściej pomaga:</b></div><div>1. Połóż kartkę płasko, na ciemniejszym blacie.</div><div>2. Włącz światło. Telefon trzymaj prosto nad kartką.</div><div>3. Pokaż całą jedną kartkę, z 4 czarnymi kwadratami.</div></div>${btn("Spróbuj jeszcze raz","cam",()=>back(),"p")}${btn("Ramka zniszczona: wybierz test i wersję","doc",()=>go("manual"))}<p>Zawsze możesz też wpisać odpowiedzi ręcznie: „Ramka zniszczona”, a potem „Wpisz odpowiedzi ręcznie”.</p>`:""}
-  ${d("Aparat się nie włącza",["Gdy telefon zapyta o dostęp do aparatu, wybierz „Zezwól”.","Odmówiono wcześniej? W Chrome dotknij ikony obok adresu, potem „Uprawnienia” i włącz „Aparat”. W zainstalowanej aplikacji: przytrzymaj jej ikonę, „Informacje o aplikacji”, „Uprawnienia”.","Zamknij inne aplikacje, które używają aparatu.","Możesz skanować bez podglądu: przycisk „Ze zdjęcia”."])}
-  ${d("Za ciemno albo obraz jest nieostry",["Zapal światło albo dotknij „Włącz latarkę”.","Odsuń się od lampy, jeśli kartka się błyszczy.","Przetrzyj obiektyw. Trzymaj telefon około 25–30 cm nad kartką."])}
+  ${d("Aparat się nie włącza",["Gdy telefon zapyta o dostęp do aparatu, wybierz „Zezwól”.","Odmówiono wcześniej? W Chrome dotknij ikony obok adresu, potem „Uprawnienia” i włącz „Aparat”. W zainstalowanej aplikacji: przytrzymaj jej ikonę, „Informacje o aplikacji”, „Uprawnienia”.","Zamknij inne aplikacje, które używają aparatu.","Możesz skanować bez podglądu: przycisk „Z galerii”."])}
+  ${d("Za ciemno albo obraz jest nieostry",["Zapal światło albo dotknij „Włącz latarkę”.","Odsuń się od lampy, jeśli kartka się błyszczy.","Przetrzyj obiektyw. Trzymaj telefon około 25–30 cm nad kartką.","Podgląd nie łapie ostrości? Dotknij „Aparat telefonu” i zrób zwykłe zdjęcie."])}
   ${d("Aplikacja nie widzi kartki",["Muszą być widoczne wszystkie 4 czarne kwadraty w rogach.","Pokazuj jedną kartkę naraz. Rozetnij arkusz A4 na pół.","Połóż kartkę na gładkim, jednobarwnym blacie. Obrus w kratkę i klawiatura przeszkadzają.","Na białym stole połóż pod spód coś ciemniejszego.","Drukuj w skali 100%, na białym papierze."])}
   ${d("Uczeń zamalował ramkę",["Kod jest powtórzony na czterech bokach. Zwykle wystarczy jeden czytelny bok.","Gdy zamalowane są wszystkie: „Nie czyta?”, potem „Ramka zniszczona” i wybierz test oraz wersję A lub B."])}
   ${d("Krzyżyki, dwa kółka, wymazane odpowiedzi",["Pomyłka na kartce: uczeń stawia duży X przez zamalowane kółko, tak żeby wystawał poza nie, i zamalowuje inne. Wyraźną poprawkę aplikacja przyjmie sama.","Wątpliwe miejsca aplikacja pokaże na wycinku, często z propozycją odpowiedzi. Zapisze dopiero po Twoim „Zatwierdź”.","Puste zadania wymieni i poprosi o potwierdzenie.","Każdą odpowiedź, punkty, numer ucznia i wersję można później zmienić: Wyniki, lista, uczeń, „Popraw”."])}
@@ -532,7 +539,7 @@ SC.help=a=>{const d=(t,l,x="")=>`<details class="box"${x}><summary>${t}</summary
   ${d("Usunięta lista, kosz i plik Excel",["„Usuń listę” przenosi ją do kosza. Wyniki, „Kosz”, „Przywróć”.","Wyniki, „Wszystkie listy do Excela” zapisuje jeden plik: spis list, po jednym arkuszu na listę i arkusz „Usunięte listy”.","Lista usunięta także z kosza nie wraca do aplikacji, ale jej wyniki zostają w tym arkuszu."])}
   ${d("Kopia zapasowa i drugi telefon lub komputer",["Ustawienia, „Zapisz kopię do pliku”. Wyślij plik do siebie, na przykład mailem.","Na drugim urządzeniu: Ustawienia, „Wczytaj kopię z pliku”. Nic nie zginie, dane się połączą.","Zrób kopię po każdym większym sprawdzaniu. Wyczyszczenie danych Chrome usuwa wyniki."])}
   ${d("Nie słychać dźwięku albo nie ma wibracji",["Sprawdź głośność multimediów w telefonie, nie tylko dzwonka.","W Ustawieniach aplikacji włącz dźwięk i wibrację i dotknij nazwy, żeby wypróbować."])}
-  <h2>Stan aplikacji</h2><div class="box"><div>Aparat: <b id="hc">sprawdzam…</b></div><div>Zapisane: <b>${kart(n)}</b>, listy: <b>${sess().length}</b></div><div>Baza zadań: <b>${locked?"zamknięta, trzeba wpisać hasło":"otwarta"}</b></div><div>Bez internetu: <b>${!PWA?"tak, to plik z dysku":navigator.serviceWorker&&navigator.serviceWorker.controller?"tak":"jeszcze nie, odśwież raz z internetem"}</b></div><div>Wersja: ${BUILD}</div></div></div>`};
+  <h2>Stan aplikacji</h2><div class="box"><div>Aparat: <b id="hc">sprawdzam…</b></div><div>Zapisane: <b>${kart(n)}</b>, listy: <b>${sess().length}</b></div><div>Baza zadań: <b>${locked?"zamknięta, trzeba wpisać hasło":"otwarta"}</b></div><div>Bez internetu: <b>${!PWA?"tak, to plik z dysku":navigator.serviceWorker&&navigator.serviceWorker.controller?"tak":"jeszcze nie, odśwież raz z internetem"}</b></div>${STATS.photo?`<div>Ostatnie zdjęcie przy skanowaniu: <b>${STATS.photo.w}×${STATS.photo.h}</b>, ${pl(Math.round(STATS.photo.ms/100)/10)} s</div>`:""}<div>Wersja: ${BUILD}</div></div></div>`};
 SC.help.after=async()=>{let t="niedostępny w tej przeglądarce";try{if(navigator.mediaDevices){const p=await navigator.permissions.query({name:"camera"}),v=(await navigator.mediaDevices.enumerateDevices()).some(d=>d.kind==="videoinput");t=!v?"nie znaleziono aparatu":p.state==="granted"?"działa, dostęp włączony":p.state==="denied"?"zablokowany, włącz w uprawnieniach":"telefon zapyta o zgodę przy skanowaniu"}}catch(e){t="nie wiadomo, spróbuj skanować"}if($("hc"))$("hc").textContent=t};
 
 /* ================= wyniki ================= */
