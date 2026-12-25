@@ -41,8 +41,8 @@ def locked():
     """gzip + AES-256-GCM, klucz: PBKDF2-SHA256 z hasła. Sól jest jawna i stała, żeby aktualizacja nie pytała o hasło drugi raz."""
     from cryptography.hazmat.primitives.ciphers.aead import AESGCM
     p=os.environ.get('ATLAS_PASS','').strip()
-    if len(p)<16: sys.exit('Ustaw zmienną ATLAS_PASS (hasło do bazy, min. 16 znaków). Nic nie zbudowano.')
-    assert p==p.lower() and p.isascii() and ' ' not in p,'hasło: małe litery bez polskich znaków, słowa z myślnikami'
+    if len(p)<8: sys.exit('Ustaw zmienną ATLAS_PASS (hasło do bazy, min. 8 znaków). Nic nie zbudowano.')
+    assert p==p.lower() and p.isascii() and ' ' not in p,'hasło: małe litery i cyfry bez polskich znaków i spacji'
     sf=SRC/'salt.txt'
     if not sf.exists(): sf.write_text(os.urandom(16).hex())
     salt=bytes.fromhex(sf.read_text().strip());it=700000;iv=os.urandom(12);e=lambda x:base64.b64encode(x).decode()

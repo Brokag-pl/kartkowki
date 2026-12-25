@@ -11,6 +11,7 @@ Printed cards are marked by hand and read with a phone camera.
 - `src/`, `build.py`: app source. `test/`: tests (`test_*.py`, `stress*.py`).
 - `bank.enc`: item base and its sources, encrypted. Ask the owner for the passphrase,
   then `ATLAS_PASS=... python3 tools/vault.py unpack` gives `bank/` (git-ignored).
+  `bank.enc` uses the original long passphrase; `build.py` takes the app password.
 - After a change: run `bank/src/build.py` if items changed (needs `BOOK_TXT`), then `build.py`,
   run the tests, `tools/vault.py pack`, and copy `dist/pwa/.` to the root.
 
