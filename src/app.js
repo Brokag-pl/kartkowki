@@ -166,7 +166,9 @@ const quizOf=p=>Object.values(D.quiz).find(q=>q.num===p.num&&q.uid===p.uid&&same
 /* ================= ocenianie ================= */
 const GN=["","niedostateczny","dopuszczający","dostateczny","dobry","bardzo dobry","celujący"],gradeOf=p=>1+D.set.grades.filter(t=>p+1e-9>=t).length;
 function score(r){const c=r.p.key.filter((k,i)=>r.answers[i]===k).length,o=(r.open||[]).reduce((a,x)=>a+(x||0),0),max=maxPts(r.p.n,r.p.o),pct=(c+o)/max*100;return{c,o,pts:c+o,max,pct,grade:gradeOf(pct),wrong:r.p.key.map((k,i)=>r.answers[i]===k?0:i+1).filter(Boolean)}}
-const recs=s=>Object.values(s.res).sort((a,b)=>a.number-b.number),sess=()=>Object.values(D.ses).sort((a,b)=>b.t-a.t),kart=n=>`${n} ${pln(n,"karta","karty","kart")}`;
+const recs=s=>Object.values(s.res).sort((a,b)=>a.number-b.number),byDate=()=>Object.values(D.ses).sort((a,b)=>b.t-a.t),sess=()=>byDate().filter(s=>!s.del),openList=id=>D.ses[id]&&!D.ses[id].del?D.ses[id]:null,
+/* usunięta lista: del = w koszu od, gone = usunięta też z kosza (zostaje w pamięci i w pliku Excel) */
+trashed=()=>byDate().filter(s=>s.del&&!s.gone).sort((a,b)=>b.del-a.del),kart=n=>`${n} ${pln(n,"karta","karty","kart")}`;
 
 /* ================= nawigacja (działa też przycisk Wstecz w telefonie) ================= */
 let cur={name:"home",a:{}};const SC={};
@@ -345,7 +347,7 @@ const sigOf=r=>[r.num,r.uid,r.ver,r.number].join("-");
 /* ta sama kartka, czy kartka innego ucznia, który wpisał ten sam numer? Różnica w pewnie odczytanych rzędach = inna kartka */
 let lastRead=null;const sameCard=r=>sigOf(r)===lastSig&&!(lastRead&&r.answers.some((a,i)=>r.why[i]==="ok"&&(lastRead.why[i]==="ok"&&a!==lastRead.answers[i]||lastRead.why[i]==="blank")||r.why[i]==="blank"&&lastRead.why[i]==="ok"));
 const full=r=>JSON.stringify([r.num,r.uid,r.ver,r.key,r.number,r.answers,r.why,r.open,r.numberDoubt]);
-SC.scan=()=>{const L=sess();if(!D.ses[sid])sid=D.ses[D.set.lastSes]?D.set.lastSes:"";const n=cur.a.all?L.length:4;
+SC.scan=()=>{const L=sess();if(!openList(sid))sid=openList(D.set.lastSes)?D.set.lastSes:"";const n=cur.a.all?L.length:4;
   return`${bar("Skanowanie")}<div class="bd"><h2>Gdzie zapisać wyniki?</h2>${opt("rd",!sid,"Nowa lista","Podasz nazwę, np. 2 TI, 7 stycznia","",()=>{sid="";newName=1;redo()})}
   ${!sid?`<label class="f">Nazwa nowej listy<input type="text" id="nn" maxlength="60" placeholder="np. 2 TI – czasy"></label>`:""}
   ${L.length?`<p style="margin-top:6px"><b>Albo dodaj do listy, która już jest:</b></p>${L.slice(0,n).map(s=>opt("rd",sid===s.id,esc(s.name),today(s.t),kart(recs(s).length),()=>{sid=s.id;redo()})).join("")}`:""}
@@ -363,20 +365,20 @@ async function decodeSrc(src,w,h,forced){
   if(W)return new Promise(res=>{const id=++wid;wres.set(id,res);W.postMessage({id,buf:d.data.buffer,w,h,forced},[d.data.buffer])});
   await new Promise(r=>setTimeout(r));const t=performance.now(),r=readCard(toGray(d.data,w,h),w,h,forced);r.ms=performance.now()-t;return r;
 }
-SC.camera=a=>{if(!D.ses[sid])return gone();const s=D.ses[sid],f=a.f;
+SC.camera=a=>{if(!openList(sid))return gone();const s=D.ses[sid],f=a.f;
   return`<div class="bar"><h1>${esc(s.name)}<small>Zeskanowano: ${kart(recs(s).length)}</small></h1></div><div class="view"><video id="vid" playsinline muted autoplay></video><svg class="ov" id="ov" preserveAspectRatio="xMidYMid meet"></svg></div>
   <div class="hint" aria-live="polite"><span id="ht">Pokaż całą kartkę z 4 czarnymi rogami</span><small id="hs">${f?`Tryb ręczny: test nr ${f.num}, wersja ${"AB"[f.ver]}`:"Zdjęcie zrobi się samo."}</small></div>
-  <div class="ft">${btn("Włącz latarkę","bolt",()=>{const t=stream&&stream.getVideoTracks()[0];if(!t)return;torch=!torch;t.applyConstraints({advanced:[{torch}]}).then(()=>{$("tb").querySelector("span").textContent=torch?"Wyłącz latarkę":"Włącz latarkę"},()=>{torch=false;hint("Latarka nie działa w tym telefonie")})},"",'id="tb" hidden')}${btn("Ze zdjęcia","img",()=>photo())}${btn("Nie czyta?","help",()=>go("help",{scan:1}))}${btn("Zakończ","ok",()=>go("session",{id:sid},true))}</div>`};
+  <div class="ft">${btn("Włącz latarkę","bolt",()=>{const t=stream&&stream.getVideoTracks()[0];if(!t)return;torch=!torch;t.applyConstraints({advanced:[{torch}]}).then(()=>{$("tb").querySelector("span").textContent=torch?"Wyłącz latarkę":"Włącz latarkę"},()=>{torch=false;hint("Latarka nie działa w tym telefonie")})},"",'id="tb" hidden')}${btn("Aparat telefonu","cam",()=>photo(true))}${btn("Z galerii","img",()=>photo())}${btn("Nie czyta?","help",()=>go("help",{scan:1}))}${btn("Zakończ","ok",()=>go("session",{id:sid},true))}</div>`};
 SC.camera.after=()=>startCam();
 const WHYS={dark:["Za ciemno","Włącz światło albo latarkę."],blur:["Widzę rogi, ale obraz jest nieostry","Podejdź bliżej, trzymaj telefon spokojnie, unikaj odblasku."],corners:["Pokaż całą kartkę z 4 czarnymi rogami","Zdjęcie zrobi się samo."]};
 const hint=(t,s)=>{if(cur.name==="camera"&&$("ht")){if($("ht").textContent!==t)$("ht").textContent=t;if(s!==undefined)$("hs").textContent=s}};
 async function startCam(){
   camOn=true;clearTimeout(idle);const my=++seq,v=$("vid");
   if(!stream||!stream.active){
-    if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)return hint("Podgląd na żywo jest tu niedostępny","Użyj przycisku „Ze zdjęcia”.");
+    if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)return hint("Podgląd na żywo jest tu niedostępny","Użyj przycisku „Z galerii”.");
     try{const s=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:"environment"},width:{ideal:1920},height:{ideal:1080},resizeMode:{ideal:"none"},frameRate:{ideal:30,max:30}}});if(my!==seq||!camOn){s.getTracks().forEach(t=>t.stop());return}stream=s;torch=false;
       try{const t=s.getVideoTracks()[0],c=t.getCapabilities?t.getCapabilities():{};if(c.focusMode&&c.focusMode.includes("continuous"))await t.applyConstraints({advanced:[{focusMode:"continuous"}]})}catch(e){}}
-    catch(e){return hint(e.name==="NotAllowedError"?"Brak zgody na aparat":"Nie udało się włączyć aparatu",e.name==="NotAllowedError"?"Zezwól na aparat w ustawieniach strony albo użyj „Ze zdjęcia”.":"Zamknij inne aplikacje z aparatem albo użyj „Ze zdjęcia”.")}
+    catch(e){return hint(e.name==="NotAllowedError"?"Brak zgody na aparat":"Nie udało się włączyć aparatu",e.name==="NotAllowedError"?"Zezwól na aparat w ustawieniach strony albo użyj „Z galerii”.":"Zamknij inne aplikacje z aparatem albo użyj „Z galerii”.")}
   }
   if(my!==seq||cur.name!=="camera")return;v.srcObject=stream;v.play().catch(()=>{});
   const t=stream.getVideoTracks()[0],c=t.getCapabilities?t.getCapabilities():{};if(c.torch){$("tb").hidden=false;$("tb").querySelector("span").textContent=torch?"Wyłącz latarkę":"Włącz latarkę"}
@@ -384,7 +386,7 @@ async function startCam(){
 }
 function pauseCam(keep){camOn=false;seq++;clearTimeout(idle);if(keep)idle=setTimeout(stopCam,45000);else stopCam()} // po 45 s bez skanowania aparat się wyłącza
 function stopCam(){camOn=false;seq++;clearTimeout(idle);if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}torch=false;if(wk&&!wres.size){wk.terminate();wk=null}}
-document.addEventListener("visibilitychange",()=>{if(document.hidden){if(cur.name==="camera"||stream)stopCam()}else if(cur.name==="camera")startCam()});
+document.addEventListener("visibilitychange",()=>{if(document.hidden){if(cur.name==="camera"||stream)stopCam()}else if(cur.name==="camera"&&!picking)startCam()});
 let gone0=0,hist=[],failT=0;
 /* dwie zgodne klatki = odczyt; gdy klatki się różnią (blady ślad), po czterech różniące się rzędy idą do decyzji nauczyciela */
 function settle(r){
@@ -394,8 +396,10 @@ function settle(r){
   r.answers.forEach((_,i)=>{if(hist.some(h=>h.answers[i]!==r.answers[i]||h.why[i]!==r.why[i])){if(o.why[i]==="ok"||o.why[i]==="blank")o.why[i]="faint";o.answers[i]=-1;if(o.guess)o.guess=o.guess.map((g,j)=>j===i?-1:g)}});
   r.open.forEach((_,i)=>{if(hist.some(h=>h.open[i]!==r.open[i]))o.open[i]=null});if(hist.some(h=>h.number!==r.number||h.numberDoubt!==r.numberDoubt)){o.number=0;o.numberDoubt=true}return o;
 }
-/* każda kartka: po złapaniu w podglądzie pełne zdjęcie z matrycy (z ustawieniem ostrości), bo klatka wideo bywa poruszona */
+/* pełne zdjęcie z matrycy tylko wtedy, gdy podgląd ma cokolwiek do sprawdzenia; czysta kartka zapisuje się od razu */
 const doubts=r=>r.why.filter(w=>w!=="ok"&&w!=="blank").length+(r.numberDoubt?1:0)+r.open.filter(x=>x===null).length;
+const needPhoto=r=>r.numberDoubt||r.why.some(w=>w!=="ok")||r.open.some((x,i)=>x===null&&!(r.owhy&&r.owhy[i]==="blank"));
+const PHOTO_W=4032; // około 12 MP, jak domyślnie w aparacie telefonu; bez podania rozmiaru Chrome sam wybiera i bywa to mało albo 50 MP
 /* rozstrzyga zdjęcie, bo jest ostrzejsze; gdy zdjęcie i podgląd pewnie mówią co innego, decyduje nauczyciel */
 function merge(v,p){
   const o={...p,answers:p.answers.slice(),why:p.why.slice(),open:p.open.slice(),crops:{...v.crops,...p.crops}},sure=w=>w==="ok"||w==="blank";
@@ -406,17 +410,19 @@ function merge(v,p){
   return o;
 }
 async function still(z,forced,alive){
-  const t=stream&&stream.getVideoTracks()[0];if(!t||typeof ImageCapture==="undefined")return z;
-  let best=null;
-  for(let n=0;n<2&&alive()&&(!best||doubts(best));n++){ // drugie zdjęcie tylko, gdy pierwsze budzi wątpliwości
-    hint("Robię ostre zdjęcie…","Trzymaj nieruchomo.");
-    try{await new Promise(q=>setTimeout(q,450));
-      const ic=new ImageCapture(t);let po={};try{const c=await ic.getPhotoCapabilities();if(c.fillLightMode&&c.fillLightMode.includes("off"))po={fillLightMode:"off"}}catch(e){} // flesz robi odblaski
-      const blob=await Promise.race([ic.takePhoto(po),new Promise((_,no)=>setTimeout(()=>no(new Error("czas")),6000))]);
+  const t=stream&&stream.getVideoTracks()[0];if(!t||typeof ImageCapture==="undefined"||!needPhoto(z))return z;
+  hint("Robię ostre zdjęcie…","Trzymaj nieruchomo.");
+  let best=null;const t0=performance.now();
+  for(let n=0;n<2&&alive()&&!best;n++){ // drugie zdjęcie tylko, gdy z pierwszego nie dało się nic odczytać
+    try{await new Promise(q=>setTimeout(q,150));
+      const ic=new ImageCapture(t);let po={};try{const c=await ic.getPhotoCapabilities(),W=c.imageWidth,H=c.imageHeight;if(c.fillLightMode&&c.fillLightMode.includes("off"))po.fillLightMode="off"; // flesz robi odblaski
+        if(W&&W.max&&H&&H.max){po.imageWidth=Math.min(W.max,PHOTO_W);po.imageHeight=Math.min(H.max,Math.round(po.imageWidth*.75))}}catch(e){}
+      const take=o=>Promise.race([ic.takePhoto(o),new Promise((_,no)=>setTimeout(()=>no(new Error("czas")),6000))]);
+      let blob;try{blob=await take(po)}catch(e){if(!po.imageWidth||e.message==="czas")throw e;delete po.imageWidth;delete po.imageHeight;blob=await take(po)} // telefon nie przyjął rozmiaru
       const b=await createImageBitmap(blob,{imageOrientation:"from-image"});let r=null;
       for(const m of PHOTO_SIZES){const k=Math.min(1,m/Math.max(b.width,b.height)),x=await decodeSrc(b,Math.round(b.width*k),Math.round(b.height*k),forced);
-        if(x.ok&&!x.two&&x.num===z.num&&x.uid===z.uid&&x.ver===z.ver&&same(x.key,z.key)&&(!r||doubts(x)<doubts(r)))r=x;if(k===1||r&&!doubts(r))break}
-      b.close();if(r&&(!best||doubts(r)<doubts(best)))best=r;
+        if(x.ok&&!x.two&&x.num===z.num&&x.uid===z.uid&&x.ver===z.ver&&same(x.key,z.key)&&(!r||doubts(x)<doubts(r)))r=x;if(k===1||r&&(!doubts(r)||m!==PHOTO_SIZES[0]))break} // trzeci rozmiar tylko, gdy dwa pierwsze nic nie dały
+      STATS.photo={w:b.width,h:b.height,ms:performance.now()-t0};b.close();best=r;
     }catch(e){break}
   }
   return best?merge(z,best):z;
@@ -440,11 +446,14 @@ async function loop(my){
 }
 function overlay(r,w,h){const o=$("ov");if(!o)return;o.setAttribute("viewBox",`0 0 ${w} ${h}`);const p=r.corners?r.corners.map(c=>c.map(x=>x.toFixed(0)).join(" ")).join("L"):"",s=Math.max(w,h)/150;o.innerHTML=p?`<path d="M${p}z" fill="none" stroke="#0b2e1a" stroke-width="${s*1.8}"/><path d="M${p}z" fill="none" stroke="${r.ok?"#4dff9a":"#ffd23f"}" stroke-width="${s}"/>`:""}
 function signal(){if(D.set.sound)playTone(D.set.tone,D.set.vol);if(D.set.vib)buzz(D.set.vibp)}
-async function photo(){
-  const forced=cur.a.f;camOn=false;seq++;const f=await pick("image/*");if(!f){if(cur.name==="camera")startCam();return}
+let picking=false; // po powrocie z aparatu albo galerii podgląd nie może ruszyć w trakcie czytania zdjęcia
+async function photo(cam){
+  if(cam)stopCam();picking=true;
+  const forced=cur.a.f;camOn=false;seq++;const f=await pick("image/*",cam);if(!f){picking=false;if(cur.name==="camera")startCam();return}
   hint("Odczytuję zdjęcie…","");let r=null;
   try{const b=await createImageBitmap(f,{imageOrientation:"from-image"});for(const m of[1800,2600,1300]){const k=Math.min(1,m/Math.max(b.width,b.height));r=await decodeSrc(b,Math.round(b.width*k),Math.round(b.height*k),forced);if(r.ok||k===1)break}b.close()}
-  catch(e){await info("Nie udało się otworzyć zdjęcia","Spróbuj zdjęcia w formacie JPG.");if(cur.name==="camera")startCam();return}
+  catch(e){picking=false;await info("Nie udało się otworzyć zdjęcia","Spróbuj zdjęcia w formacie JPG.");if(cur.name==="camera")startCam();return}
+  picking=false;
   if(cur.name!=="camera")return;if(r&&r.ok&&r.two){await info("Na zdjęciu są dwie kartki","Zrób zdjęcie tylko jednej kartki. Arkusz A4 rozetnij na pół albo zasłoń drugą połowę. Nic nie zostało zapisane.");if(cur.name==="camera")startCam();return}
   if(r&&r.ok)return found(r);
   const why=r&&r.why==="dark"?"Zdjęcie jest za ciemne. Włącz światło albo lampę błyskową i spróbuj jeszcze raz.":r&&r.corners?"Widzę cztery rogi, ale ramka jest nieczytelna. Zrób ostrzejsze zdjęcie z bliska, bez odblasku.":"Na zdjęciu muszą być wszystkie cztery czarne rogi jednej kartki. Zrób je z góry, na innym tle niż białe.";
@@ -476,7 +485,7 @@ SC.review=()=>{const c=pend;if(!c)return gone();const n0=c.number>=1&&c.number<=
   ${btn(c.hand?"Nie zapisuj":"Zła kartka, nie zapisuj","x",()=>{pend=null;go("camera",{},true)})}
   <div class="stick">${btn(left?`Zostało do ustawienia: ${left}`:c.p.o?`Zatwierdź: ${pl(osum(c))} z 10 pkt`:c.blanks.length&&!todo?"Zgadza się, zapisz":"Zatwierdź","ok",()=>commit(c),"p",left?"disabled":"")}</div></div>`};
 async function commit(c,from){ // from = {sid,number} przy poprawianiu
-  const s=D.ses[from?from.sid:sid];if(!s)return;
+  const s=openList(from?from.sid:sid);if(!s)return;
   if(!(c.number>=1&&c.number<=39)){c.nd=true;if(cur.name==="review")redo();return info("Wpisz numer z dziennika","Numer od 1 do 39.")}
   const nr={number:c.number,p:c.p,answers:c.answers.slice(),open:c.p.o?c.open.slice():[],t:Date.now()},old=s.res[c.number],oth=recs(s).find(r=>r.p.num!==c.p.num||r.p.uid!==c.p.uid);
   if(!from&&!Object.keys(s.res).every(k=>k==c.number)&&oth&&!recs(s).some(r=>r.p.num===c.p.num&&r.p.uid===c.p.uid)){
@@ -487,7 +496,7 @@ async function commit(c,from){ // from = {sid,number} przy poprawianiu
   if(!saveSes(s)){s.res=snap;await info("Wynik NIE został zapisany","Pamięć przeglądarki jest pełna albo zablokowana. Odłóż tę kartkę, zapisz kopię zapasową (Ustawienia), zwolnij miejsce w telefonie i zeskanuj kartkę jeszcze raz.");if(cur.name==="camera"){pend=null;startCam()}return}
   if(!from){lastSig=c.sig||"";lastRead=c.read||null;pend=null}go("result",{sid:s.id,n:c.number,undo:from?null:{old:old||null},scan:!from||cur.a.scan},true);
 }
-SC.result=a=>{const s=D.ses[a.sid],r=s&&s.res[a.n];if(!r)return gone();const e=score(r),Q=quizOf(r.p),V=Q&&versionView(Q,r.p.ver);
+SC.result=a=>{const s=openList(a.sid),r=s&&s.res[a.n];if(!r)return gone();const e=score(r),Q=quizOf(r.p),V=Q&&versionView(Q,r.p.ver);
   const det=V&&(e.wrong.length||r.p.o)?`<details class="box"><summary style="min-height:44px;font-weight:700">Szczegóły błędów</summary>${e.wrong.map(i=>{const c=V.closed[i-1],x=r.answers[i-1];return`<div><b>${i}.</b> ${esc(c.q.q)}<br>Uczeń: ${x<0?"brak odpowiedzi":esc(c.opts[x])}. Poprawnie: <b>${esc(c.q.correct)}</b>${c.q.hint?`<br><span class="mu">${esc(c.q.hint)}</span>`:""}</div>`}).join("")}${V.open.map((q,i)=>`<div><b>${r.p.n+i+1}.</b> (${pl(r.open[i]||0)} pkt) ${esc(q.q)}<br>Wzór: <b>${esc(q.answers.join(" / "))}</b></div>`).join("")}</details>`:"";
   return`${a.scan?`<div class="okb">${I("ok")}<div>Wynik zapisany<small>Lista: ${esc(s.name)}</small></div></div>`:bar(`Uczeń nr ${r.number}`)}<div class="bd">${a.scan?`<h2>Uczeń nr ${r.number}</h2>`:""}
   <div class="sc"><small>Punkty</small><div class="b">${pl(e.pts)}/${e.max}</div><div class="pr"><div><b>${pl(Math.round(e.pct*10)/10)}%</b><small>wynik</small></div><div><b>${e.grade}</b><small>ocena: ${GN[e.grade]}</small></div></div></div>
@@ -499,7 +508,7 @@ SC.result=a=>{const s=D.ses[a.sid],r=s&&s.res[a.n];if(!r)return gone();const e=s
 async function delRes(s,r){const e=score(r);if(!await dialog(`Usunąć wynik ucznia nr ${r.number}?`,`<p>${pl(e.pts)}/${e.max} pkt, ocena ${e.grade}. Zniknie z listy „${esc(s.name)}”.</p><p>Po usunięciu przez 6 sekund będzie widoczny przycisk „Cofnij”.</p>`,[["Nie, zostaw wynik","back",0],["Tak, usuń wynik","bin",1,"del"]]))return;
   delete s.res[r.number];saveSes(s);back();toast(`Usunięto wynik ucznia nr ${r.number}.`,"Cofnij",()=>{const t=D.ses[s.id];if(t.res[r.number])return info("Ten numer ma już nowy wynik");t.res[r.number]=r;saveSes(t);redo()},6)}
 let EC=null;
-SC.edit=a=>{const s=D.ses[a.sid],r=s&&s.res[a.n];if(!r)return gone();if(!EC)EC={number:r.number,p:r.p,answers:r.answers.slice(),open:(r.open||[]).slice()};const c=EC,Q=quizOf(r.p);
+SC.edit=a=>{const s=openList(a.sid),r=s&&s.res[a.n];if(!r)return gone();if(!EC)EC={number:r.number,p:r.p,answers:r.answers.slice(),open:(r.open||[]).slice()};const c=EC,Q=quizOf(r.p);
   const setV=v=>{if(v===c.p.ver)return;const p=Q?payloadOf(Q,v):(s.keys||{})[[c.p.num,c.p.uid,v].join("-")]||(r.p.ver===v?r.p:null);if(!p)return info(`Nie znam klucza wersji ${"AB"[v]}`,"Zeskanuj jedną nieuszkodzoną kartkę tej wersji albo przenieś kopię zapasową z komputera.");c.p=p;redo()};
   return`${bar("Popraw wynik")}<div class="bd"><h2>Numer z dziennika</h2>${numCtl(c,redo)}<h2>Wersja testu nr ${c.p.num}</h2>${seg(["A","B"],c.p.ver,setV,"","Wersja")}
   ${btn("To inny test","doc",()=>{EM=r;go("manual",{ed:1,sid:s.id,n:r.number})})}
@@ -507,7 +516,7 @@ SC.edit=a=>{const s=D.ses[a.sid],r=s&&s.res[a.n];if(!r)return gone();if(!EC)EC={
   <div class="stick">${btn(`Zapisz: ${pl(score(c).pts)} z ${score(c).max} pkt`,"ok",()=>commit(c,{sid:s.id,number:r.number}),"p",c.p.o&&c.open.some(x=>x==null)?"disabled":"")}</div></div>`};
 /* ręczny wybór testu i wersji, gdy ramka jest zniszczona */
 let MN=null,EM=null;
-SC.manual=a=>{const s=D.ses[a.sid||sid];if(!s)return gone();const T=new Map();quizzes().forEach(Q=>T.set(Q.num+"-"+Q.uid,{n:Q.num,t:Q.title,p:[payloadOf(Q,0),payloadOf(Q,1)]}));
+SC.manual=a=>{const s=openList(a.sid||sid);if(!s)return gone();const T=new Map();quizzes().forEach(Q=>T.set(Q.num+"-"+Q.uid,{n:Q.num,t:Q.title,p:[payloadOf(Q,0),payloadOf(Q,1)]}));
   for(const x of Object.values(D.ses))for(const p of Object.values(x.keys||{})){const k=p.num+"-"+p.uid;if(!T.has(k))T.set(k,{n:p.num,t:"poznany z kartki",p:[]});const e=T.get(k);if(!e.p[p.ver])e.p[p.ver]=p}
   if(!MN||!T.has(MN.k)){const f=recs(s).map(r=>r.p.num+"-"+r.p.uid).pop();MN={k:T.has(f)?f:T.size?[...T.keys()][0]:"",ver:0}}const e=T.get(MN.k),p=e&&e.p[MN.ver];
   return`${bar("Wybór ręczny")}<div class="bd"><h2>Który to test?</h2>${T.size?[...T].slice(0,a.all?999:6).map(([k,t])=>opt("rd",MN.k===k,`Test nr ${t.n}`,esc(t.t),"",()=>{MN.k=k;redo()})).join(""):'<p class="warn">To urządzenie nie zna jeszcze żadnego testu. Zeskanuj najpierw jedną nieuszkodzoną kartkę albo przenieś kopię zapasową z komputera (Ustawienia).</p>'}
@@ -520,25 +529,45 @@ SC.manual=a=>{const s=D.ses[a.sid||sid];if(!s)return gone();const T=new Map();qu
 SC.help=a=>{const d=(t,l,x="")=>`<details class="box"${x}><summary>${t}</summary><ul>${l.map(i=>`<li>${i}</li>`).join("")}</ul></details>`,n=sess().reduce((k,s)=>k+recs(s).length,0);
   return`${bar(a.scan?"Kartka się nie czyta":"Pomoc – coś nie działa")}<div class="bd">
   ${a.scan?`<div class="box"><div><b>Najczęściej pomaga:</b></div><div>1. Połóż kartkę płasko, na ciemniejszym blacie.</div><div>2. Włącz światło. Telefon trzymaj prosto nad kartką.</div><div>3. Pokaż całą jedną kartkę, z 4 czarnymi kwadratami.</div></div>${btn("Spróbuj jeszcze raz","cam",()=>back(),"p")}${btn("Ramka zniszczona: wybierz test i wersję","doc",()=>go("manual"))}<p>Zawsze możesz też wpisać odpowiedzi ręcznie: „Ramka zniszczona”, a potem „Wpisz odpowiedzi ręcznie”.</p>`:""}
-  ${d("Aparat się nie włącza",["Gdy telefon zapyta o dostęp do aparatu, wybierz „Zezwól”.","Odmówiono wcześniej? W Chrome dotknij ikony obok adresu, potem „Uprawnienia” i włącz „Aparat”. W zainstalowanej aplikacji: przytrzymaj jej ikonę, „Informacje o aplikacji”, „Uprawnienia”.","Zamknij inne aplikacje, które używają aparatu.","Możesz skanować bez podglądu: przycisk „Ze zdjęcia”."])}
-  ${d("Za ciemno albo obraz jest nieostry",["Zapal światło albo dotknij „Włącz latarkę”.","Odsuń się od lampy, jeśli kartka się błyszczy.","Przetrzyj obiektyw. Trzymaj telefon około 25–30 cm nad kartką."])}
+  ${d("Aparat się nie włącza",["Gdy telefon zapyta o dostęp do aparatu, wybierz „Zezwól”.","Odmówiono wcześniej? W Chrome dotknij ikony obok adresu, potem „Uprawnienia” i włącz „Aparat”. W zainstalowanej aplikacji: przytrzymaj jej ikonę, „Informacje o aplikacji”, „Uprawnienia”.","Zamknij inne aplikacje, które używają aparatu.","Możesz skanować bez podglądu: przycisk „Z galerii”."])}
+  ${d("Za ciemno albo obraz jest nieostry",["Zapal światło albo dotknij „Włącz latarkę”.","Odsuń się od lampy, jeśli kartka się błyszczy.","Przetrzyj obiektyw. Trzymaj telefon około 25–30 cm nad kartką.","Podgląd nie łapie ostrości? Dotknij „Aparat telefonu” i zrób zwykłe zdjęcie."])}
   ${d("Aplikacja nie widzi kartki",["Muszą być widoczne wszystkie 4 czarne kwadraty w rogach.","Pokazuj jedną kartkę naraz. Rozetnij arkusz A4 na pół.","Połóż kartkę na gładkim, jednobarwnym blacie. Obrus w kratkę i klawiatura przeszkadzają.","Na białym stole połóż pod spód coś ciemniejszego.","Drukuj w skali 100%, na białym papierze."])}
   ${d("Uczeń zamalował ramkę",["Kod jest powtórzony na czterech bokach. Zwykle wystarczy jeden czytelny bok.","Gdy zamalowane są wszystkie: „Nie czyta?”, potem „Ramka zniszczona” i wybierz test oraz wersję A lub B."])}
   ${d("Krzyżyki, dwa kółka, wymazane odpowiedzi",["Pomyłka na kartce: uczeń stawia duży X przez zamalowane kółko, tak żeby wystawał poza nie, i zamalowuje inne. Wyraźną poprawkę aplikacja przyjmie sama.","Wątpliwe miejsca aplikacja pokaże na wycinku, często z propozycją odpowiedzi. Zapisze dopiero po Twoim „Zatwierdź”.","Puste zadania wymieni i poprosi o potwierdzenie.","Każdą odpowiedź, punkty, numer ucznia i wersję można później zmienić: Wyniki, lista, uczeń, „Popraw”."])}
   ${d("Zły numer ucznia albo pomyłka",["Otwórz Wyniki, listę i ucznia. Wybierz „Popraw numer, wersję lub punkty”.","Po usunięciu przez 6 sekund działa przycisk „Cofnij”."])}
   ${d("Hasło do bazy",["Hasło wpisuje się raz na każdym urządzeniu. Zaznacz „Pokaż hasło”, żeby zobaczyć litery.","Wielkość liter nie ma znaczenia. Słowa oddziel spacją albo myślnikiem.","Aplikacja znów pyta o hasło? Pewnie wyczyszczono dane przeglądarki. Wpisz hasło, potem wczytaj kopię zapasową."])}
+  ${d("Usunięta lista, kosz i plik Excel",["„Usuń listę” przenosi ją do kosza. Wyniki, „Kosz”, „Przywróć”.","Wyniki, „Wszystkie listy do Excela” zapisuje jeden plik: spis list, po jednym arkuszu na listę i arkusz „Usunięte listy”.","Lista usunięta także z kosza nie wraca do aplikacji, ale jej wyniki zostają w tym arkuszu."])}
   ${d("Kopia zapasowa i drugi telefon lub komputer",["Ustawienia, „Zapisz kopię do pliku”. Wyślij plik do siebie, na przykład mailem.","Na drugim urządzeniu: Ustawienia, „Wczytaj kopię z pliku”. Nic nie zginie, dane się połączą.","Zrób kopię po każdym większym sprawdzaniu. Wyczyszczenie danych Chrome usuwa wyniki."])}
   ${d("Nie słychać dźwięku albo nie ma wibracji",["Sprawdź głośność multimediów w telefonie, nie tylko dzwonka.","W Ustawieniach aplikacji włącz dźwięk i wibrację i dotknij nazwy, żeby wypróbować."])}
-  <h2>Stan aplikacji</h2><div class="box"><div>Aparat: <b id="hc">sprawdzam…</b></div><div>Zapisane: <b>${kart(n)}</b>, listy: <b>${sess().length}</b></div><div>Baza zadań: <b>${locked?"zamknięta, trzeba wpisać hasło":"otwarta"}</b></div><div>Bez internetu: <b>${!PWA?"tak, to plik z dysku":navigator.serviceWorker&&navigator.serviceWorker.controller?"tak":"jeszcze nie, odśwież raz z internetem"}</b></div><div>Wersja: ${BUILD}</div></div></div>`};
+  <h2>Stan aplikacji</h2><div class="box"><div>Aparat: <b id="hc">sprawdzam…</b></div><div>Zapisane: <b>${kart(n)}</b>, listy: <b>${sess().length}</b></div><div>Baza zadań: <b>${locked?"zamknięta, trzeba wpisać hasło":"otwarta"}</b></div><div>Bez internetu: <b>${!PWA?"tak, to plik z dysku":navigator.serviceWorker&&navigator.serviceWorker.controller?"tak":"jeszcze nie, odśwież raz z internetem"}</b></div>${STATS.photo?`<div>Ostatnie zdjęcie przy skanowaniu: <b>${STATS.photo.w}×${STATS.photo.h}</b>, ${pl(Math.round(STATS.photo.ms/100)/10)} s</div>`:""}<div>Wersja: ${BUILD}</div></div></div>`};
 SC.help.after=async()=>{let t="niedostępny w tej przeglądarce";try{if(navigator.mediaDevices){const p=await navigator.permissions.query({name:"camera"}),v=(await navigator.mediaDevices.enumerateDevices()).some(d=>d.kind==="videoinput");t=!v?"nie znaleziono aparatu":p.state==="granted"?"działa, dostęp włączony":p.state==="denied"?"zablokowany, włącz w uprawnieniach":"telefon zapyta o zgodę przy skanowaniu"}}catch(e){t="nie wiadomo, spróbuj skanować"}if($("hc"))$("hc").textContent=t};
 
 /* ================= wyniki ================= */
-SC.results=()=>{const L=sess();return`${bar("Wyniki")}<div class="bd">${L.length?L.map(s=>btn(`${esc(s.name)}<small>${today(s.t)}, ${kart(recs(s).length)}</small>`,"list",()=>go("session",{id:s.id}),"",'style="justify-content:flex-start;text-align:left"')).join(""):"<p>Nie ma jeszcze żadnej listy. Powstanie przy pierwszym skanowaniu.</p>"}<div class="stick">${btn("Skanuj","cam",()=>go("scan"),"p")}</div></div>`};
+SC.results=()=>{const L=sess(),T=trashed();return`${bar("Wyniki")}<div class="bd">${L.length?L.map(s=>btn(`${esc(s.name)}<small>${today(s.t)}, ${kart(recs(s).length)}</small>`,"list",()=>go("session",{id:s.id}),"",'style="justify-content:flex-start;text-align:left"')).join(""):`<p>${byDate().length?"Nie ma teraz żadnej listy. Nowa powstanie przy skanowaniu.":"Nie ma jeszcze żadnej listy. Powstanie przy pierwszym skanowaniu."}</p>`}
+  <div class="end"></div>${byDate().length?btn("Wszystkie listy do Excela","dl",allXlsx):""}${T.length?btn(`Kosz (${T.length})`,"bin",()=>go("trash")):""}<div class="stick">${btn("Skanuj","cam",()=>go("scan"),"p")}</div></div>`};
+/* lista nie ginie: „usuń” przenosi ją do kosza, a plik Excel zawsze zawiera wszystkie */
+function setState(s,del,gone){const old={del:s.del,gone:s.gone};Object.assign(s,{del,gone});if(saveSes(s))return true;Object.assign(s,old);return false}
+SC.trash=()=>{const T=trashed();return`${bar("Kosz")}<div class="bd"><p>Tu trafiają usunięte listy. Możesz je przywrócić w każdej chwili. W pliku Excel nadal są, w arkuszu „Usunięte listy”.</p>${T.map(s=>`<div class="box it"><b>${esc(s.name)}</b><small>${kart(recs(s).length)}, w koszu od ${today(s.del)}</small>
+  ${btn("Przywróć","undo",()=>{if(setState(s)){redo();toast("Lista przywrócona.")}},"p",`aria-label="Przywróć listę ${esc(s.name)}"`)}${btn("Usuń z kosza","x",async()=>{if(!await dialog(`Usunąć „${esc(s.name)}” z kosza?`,"<p>Nie będzie można jej przywrócić w aplikacji. Jej wyniki zostaną tylko w pliku Excel, w arkuszu „Usunięte listy”.</p>",[["Nie, zostaw w koszu","back",0,"p"],["Tak, usuń z kosza","x",1,"del"]]))return;if(setState(s,s.del,Date.now()))redo()},"",`aria-label="Usuń z kosza listę ${esc(s.name)}"`)}</div>`).join("")||"<p><b>Kosz jest pusty.</b></p>"}</div>`};
+const RH=["Nr","Test","Wersja","Zamknięte","Otwarte","Punkty","Maks.","Procent","Ocena","Błędne odpowiedzi"],RW=[6,6,8,11,9,8,7,9,7,28];
+const resRow=([r,e])=>[r.number,r.p.num,"AB"[r.p.ver],e.c,e.o,e.pts,e.max,Math.round(e.pct*10)/10,e.grade,e.wrong.join(" ")];
+/* nazwa arkusza w Excelu: do 31 znaków, bez []:*?/\, niepowtarzalna */
+function sheetName(n,used){const base=n.replace(/[\[\]:*?\/\\\u0000-\u001f]/g," ").trim()||"Lista";
+  for(let k=1;;k++){const end=k>1?` (${k})`:"",c=[...base];while(c.join("").length>31-end.length)c.pop();const t=(c.join("").replace(/^'+|'+$/g,"").trim()||"Lista")+end;
+    if(!used.has(t.toLowerCase())){used.add(t.toLowerCase());return t}}}
+function resultSheets(){
+  const all=byDate().reverse(),on=all.filter(s=>!s.del),off=all.filter(s=>s.del),used=new Set(["spis list","usunięte listy","history"]),names=on.map(s=>sheetName(s.name,used)),rows=s=>recs(s).map(r=>resRow([r,score(r)]));
+  const index=[["Lista","Utworzona","Prace","Średni wynik %","Średnia ocen","Gdzie są wyniki"],...all.map(s=>{const S=stats(s),n=S.R.length;return[s.name,today(s.t),n,n?Math.round(S.pct*10)/10:"",n?Math.round(S.gr*10)/10:"",s.del?"arkusz „Usunięte listy”":`arkusz „${names[on.indexOf(s)]}”`]})];
+  const out=[["Spis list",index,[34,20,8,16,14,40]],...on.map((s,i)=>[names[i],[RH,...rows(s)],RW])];
+  if(off.length)out.push(["Usunięte listy",[["Lista","Utworzona","Usunięta",...RH],...off.flatMap(s=>{const h=[s.name,today(s.t),today(s.del)],R=rows(s);return R.length?R.map(r=>[...h,...r]):[h]})],[34,20,20,...RW]]);
+  return out;
+}
+function allXlsx(){const d=new Date(),z=n=>String(n).padStart(2,"0");return save(`wyniki-wszystkie-listy-${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())}.xlsx`,makeBook(resultSheets()))}
 function stats(s){const R=recs(s).map(r=>[r,score(r)]),n=R.length||1,miss=new Map();R.forEach(([r,e])=>{const Q=quizOf(r.p);if(Q){const V=versionView(Q,r.p.ver);e.wrong.forEach(i=>{const q=V.closed[i-1].q,m=miss.get(q.id)||{q,n:0};m.n++;miss.set(q.id,m)})}});
   return{R,pct:R.reduce((a,x)=>a+x[1].pct,0)/n,gr:R.reduce((a,x)=>a+x[1].grade,0)/n,hard:[...miss.values()].sort((a,b)=>b.n-a.n).slice(0,5)}}
 const p1=x=>pl(Math.round(x*10)/10);
-SC.session=a=>{const s=D.ses[a.id];if(!s)return gone();const S=stats(s),fn=s.name.normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/ł/g,"l").replace(/Ł/g,"L").replace(/[^\w-]+/g,"-").replace(/^-|-$/g,"")||"lista";
-  const del=async()=>{if(!await dialog(`Usunąć listę „${esc(s.name)}”?`,`<p>Zniknie ${kart(S.R.length)}. Po usunięciu przez 6 sekund będzie widoczny przycisk „Cofnij”.</p>`,[["Nie, zostaw listę","back",0],["Tak, usuń listę","bin",1,"del"]]))return;delete D.ses[s.id];put("ses:"+s.id);back();toast("Lista usunięta.","Cofnij",()=>{D.ses[s.id]=s;saveSes(s);redo()},6)};
+SC.session=a=>{const s=openList(a.id);if(!s)return gone();const S=stats(s),fn=s.name.normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/ł/g,"l").replace(/Ł/g,"L").replace(/[^\w-]+/g,"-").replace(/^-|-$/g,"")||"lista";
+  const del=async()=>{if(!await dialog(`Przenieść listę „${esc(s.name)}” do kosza?`,`<p>${kart(S.R.length)}. Listę przywrócisz z kosza w każdej chwili (ekran „Wyniki”). W pliku Excel nadal będzie.</p>`,[["Nie, zostaw listę","back",0],["Tak, do kosza","bin",1,"del"]])||!setState(s,Date.now()))return;back();toast("Lista jest w koszu.","Cofnij",()=>{setState(s);redo()},6)};
   const csv=()=>save(`wyniki-${fn}.csv`,new Blob(["\ufeff"+[["Nr","Test","Wersja","Zamknięte","Otwarte","Punkty","Maks.","Procent","Ocena","Błędne odpowiedzi"],...S.R.map(([r,e])=>[r.number,r.p.num,"AB"[r.p.ver],e.c,pl(e.o),pl(e.pts),e.max,p1(e.pct),e.grade,e.wrong.join(" ")])].map(r=>r.join(";")).join("\r\n")+"\r\n"],{type:"text/csv;charset=utf-8"}));
   const pdf=()=>save(`wyniki-${fn}.pdf`,toPDF(tablePens([...s.name].map(c=>badChar(c)?" ":c).join(""),`${today(s.t)}. Prace: ${S.R.length}. Średni wynik: ${p1(S.pct)}%. Średnia ocen: ${p1(S.gr)}.`,[{t:"Nr",x:16,b:1},{t:"Test",x:38},{t:"Wersja",x:60},{t:"Punkty",x:88},{t:"Procent",x:122},{t:"Ocena",x:158,b:1}],S.R.map(([r,e])=>[r.number,r.p.num,"AB"[r.p.ver],`${pl(e.pts)}/${e.max}`,p1(e.pct)+"%",e.grade]),S.hard.length?["Najtrudniejsze zadania (liczba błędów):",...S.hard.map(h=>`${h.n}×  ${h.q.q}  (${h.q.correct})`)]:[]),s.name));
   return`${bar(esc(s.name),null,"Listy")}<div class="bd" style="gap:10px">${S.R.length?`<p>Prace: <b>${S.R.length}</b>. Średni wynik: <b>${p1(S.pct)}%</b>. Średnia ocen: <b>${p1(S.gr)}</b>.</p><small>Dotknij wiersza, żeby zobaczyć, poprawić albo usunąć wynik.</small>
@@ -567,7 +596,7 @@ function validBackup(o){
   const pay=p=>{try{return same(decode(encode(p)).key,p.key)}catch(e){return false}},rec=r=>ob(r)&&r.number>=1&&r.number<=39&&pay(r.p)&&Array.isArray(r.answers)&&r.answers.length===r.p.n&&r.answers.every(Number.isInteger)&&Array.isArray(r.open)&&r.open.every(x=>x===null||[0,.5,1,1.5,2].includes(x));
   const safe=k=>/^[\w-]{1,60}$/.test(k),each=(m,f)=>Object.entries(m).every(([k,v])=>safe(k)&&f(v,k));
   const head=h=>ob(h)&&str(h.h)&&str(h.e),Q=x=>{try{return ob(x)&&Number.isInteger(x.num)&&str(x.title)&&["B1","B2","mix"].includes(x.level)&&Array.isArray(x.heads)&&x.heads.every(head)&&x.closed.every(q)&&x.open.every(q)&&pay(payloadOf(x,0))&&pay(payloadOf(x,1))}catch(e){return false}};
-  return each(d.own,(v,k)=>q(v)&&v.id===k)&&each(d.hid,ob)&&each(d.sets,(v,k)=>v.id===k&&str(v.name)&&sa(v.ids))&&each(d.quiz,(v,k)=>Q(v)&&v.id===k)&&each(d.ses,(v,k)=>v.id===k&&str(v.name)&&Number.isFinite(v.t)&&ob(v.res)&&each(v.res,(r,n)=>rec(r)&&r.number===+n)&&(!v.keys||each(v.keys,pay)));
+  return each(d.own,(v,k)=>q(v)&&v.id===k)&&each(d.hid,ob)&&each(d.sets,(v,k)=>v.id===k&&str(v.name)&&sa(v.ids))&&each(d.quiz,(v,k)=>Q(v)&&v.id===k)&&each(d.ses,(v,k)=>v.id===k&&str(v.name)&&Number.isFinite(v.t)&&["del","gone"].every(f=>v[f]===undefined||Number.isFinite(v[f]))&&ob(v.res)&&each(v.res,(r,n)=>rec(r)&&r.number===+n)&&(!v.keys||each(v.keys,pay)));
 }
 async function importAll(){
   const f=await pick(".json,application/json");if(!f)return;let o;try{o=JSON.parse(await f.text())}catch(e){}if(!validBackup(o))return info("To nie jest poprawna kopia zapasowa","Wybierz plik „kartkowka2-kopia-….json” zapisany w tej aplikacji. Niczego nie zmieniono.");
@@ -575,7 +604,8 @@ async function importAll(){
   const r=await dialog("Wczytać kopię?",`<p>Kopia z ${today(o.t)}: zadania własne ${n(d.own)}, zestawy ${n(d.sets)}, kartkówki ${n(d.quiz)}, listy wyników ${n(d.ses)}.</p><p>Dane z pliku zostaną dodane do tych na urządzeniu. Nic nie zniknie, a przy tym samym wpisie zostanie nowszy.</p>`,[["Wczytaj","ok",1,"p"],["Wczytaj razem z ustawieniami","set",2],["Anuluj","x",0]]);if(!r)return;us=r===2;
   const newer=(A,B)=>{for(const k in B)if(!A[k]||(B[k].t||0)>(A[k].t||0))A[k]=B[k]};newer(D.own,d.own);newer(D.hid,d.hid);newer(D.sets,d.sets);let ok=true;
   for(const k in d.quiz){let q=d.quiz[k];if(D.quiz[k]){if(same(D.quiz[k].v,q.v)&&same(D.quiz[k].closed,q.closed))continue;q={...q,id:k+"-"+uidS()}}D.quiz[q.id]=q;ok=saveQuiz(q)&&ok}
-  for(const k in d.ses){const a=D.ses[k];if(!a)D.ses[k]=d.ses[k];else{newer(a.res,d.ses[k].res);a.keys={...d.ses[k].keys,...a.keys}}ok=saveSes(D.ses[k])&&ok}
+  for(const k in d.ses){const a=D.ses[k];if(!a)D.ses[k]=d.ses[k];else{const b=d.ses[k],st=x=>x.gone?2:x.del?1:0;if(st(b)<st(a)){a.del=b.del;a.gone=b.gone} // kopia może listę przywrócić, nigdy nie usuwa
+    newer(a.res,b.res);a.keys={...d.ses[k].keys,...a.keys}}ok=saveSes(D.ses[k])&&ok}
   if(us){const s=d.set,g=s.grades;if(Array.isArray(g)&&g.length===5&&g.every((x,i)=>Number.isInteger(x)&&x>0&&x<=100&&(!i||x>g[i-1])))D.set.grades=g;if([0,1,2].includes(s.text))D.set.text=s.text;if(TONES[s.tone])D.set.tone=s.tone;if(VIBS[s.vibp])D.set.vibp=s.vibp;D.set.sound=!!s.sound;D.set.vib=!!s.vib;if(s.vol>=10&&s.vol<=100)D.set.vol=+s.vol;applyText()}
   ok=put("own",D.own)&&put("hid",D.hid)&&put("sets",D.sets)&&saveSet()&&ok;QC=null;redo();if(ok)toast("Kopia wczytana.");
 }
