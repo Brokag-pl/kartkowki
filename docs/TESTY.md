@@ -81,3 +81,11 @@ zamalowanych kółek. Warunek poprawki zaostrzono i wszystkie testy powtórzono.
   co nie jest jeszcze sprawdzone na telefonie.
 - Propozycje w porównaniu (celowo trudne zdjęcia): 5384 z 5991 zgodne z zamiarem ucznia;
   596 wskazywało odpowiedź, którą uczeń skreślił lub wymazał. Dlatego trzeba je sprawdzić na wycinku.
+
+## Dowolna liczba zadań (25.12.2026)
+- Przejście przez aplikację: 91 sprawdzeń bez błędów.
+- 224 symulowane zdjęcia, w tym nowe układy: 1 kartka nieodczytana (bazgroły na 3 bokach),
+  0 błędnych odczytów. Test użytkownika: 30 bez błędów.
+- Kod w ramce, po 2,8 mln celowo zniszczonych ramek: 3 błędnie przyjęte (przed zmianą 7).
+- Po połączeniu z nowym czytnikiem kółek: te same testy, 448 zdjęć według układów, 0 błędnych
+  odczytów; pytań o potwierdzenie na nowych układach nie jest więcej niż na starych.

@@ -2,14 +2,14 @@
 import base64,random,sys,time,collections
 from common import *
 from playwright.sync_api import sync_playwright
-LAY=[(10,5,1),(10,5,0),(5,5,1),(5,5,0),(20,0,1),(20,0,0),(10,0,1),(5,0,1)]
+LAY=[(10,5,1),(10,5,0),(5,5,1),(5,5,0),(20,0,1),(20,0,0),(10,0,1),(5,0,1),(14,3,1),(18,1,1),(8,2,0),(16,2,1),(12,4,1),(7,0,1)]
 RUN='''async([b,forced])=>{const im=await createImageBitmap(await(await new Response(Uint8Array.from(atob(b),c=>c.charCodeAt(0)))).blob());let r;for(const m of[1800,2600,1300]){const k=Math.min(1,m/Math.max(im.width,im.height));r=await decodeSrc(im,Math.round(im.width*k),Math.round(im.height*k),forced);if(r.ok||k===1)break}return r}'''
 def main(N):
     rnd=random.Random(int(sys.argv[2]) if len(sys.argv)>2 else 11);res=collections.defaultdict(lambda:[0,0,0,0]);bad=[];ms=[]
     with sync_playwright() as p:
         b=p.chromium.launch();c=b.new_context();pg=c.new_page();errs=[];pg.on('pageerror',lambda e:errs.append(str(e)));pg.goto(FILE);cards=[]
         for i,(n,o,ex) in enumerate(LAY):
-            info=pg.evaluate(COMPOSE,[n,o,bool(ex),i*131+1,'mix']);cards.append((info,rasters(pg)))
+            info=pg.evaluate(COMPOSE,[n,o,bool(ex),i*71+1,'mix']);cards.append((info,rasters(pg)))
         kinds=['zwykłe','zwykłe','bazgroły 1 bok','bazgroły 2 boki','bazgroły 3 boki','obrót 90/180/270','obrót dowolny','wideo 1280']
         for i in range(N):
             info,im=cards[i%len(LAY)];v=i//len(LAY)%2;kind=kinds[(i//len(LAY)+i)%len(kinds)];a=im[v].copy();num,ans,op=fill(a,info[v],rnd)

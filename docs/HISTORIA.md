@@ -87,7 +87,7 @@ nazywa się „Z galerii”. „Pomoc” pokazuje rozmiar i czas ostatniego zdj�
 widoczny tylko na ostrym zdjęciu nie zmieni już wyniku kartki, którą podgląd uznał za czystą.
 Nie sprawdzono na prawdziwym telefonie.
 
-## 17. Wybrzuszone kartki i plamy poza kółkiem
+## Wybrzuszone kartki i plamy poza kółkiem
 Przy kartce wybrzuszonej w środku kółka w górnych wierszach potrafiły leżeć o 2–3 jednostki
 od miejsca wyliczonego z ramki, a wynik zależał od rozmiaru zdjęcia. Czytnik szuka teraz
 wszystkich wydrukowanych okręgów i dopasowuje do nich gładką poprawkę dla całej kartki.
@@ -96,7 +96,19 @@ nie wystaje w lewo (tam widać skreślenia i krzyżyki). Na 6000 symulowanych zd
 żadnego pytania 974 zamiast 654, cichych błędów 0. W celowanym teście 1 na około 2500 krótkich
 skreśleń, ledwo wystające poza kółko z lewej, przeszło bez pytania (poprzednia wersja: 0).
 
-## 18. Mniej klikania przy sprawdzaniu
+## 17. Ziarno losowania
+W ustawieniach jest pole „Ziarno losowania”. Przy tym samym ziarnie, numerze testu, wyborze
+zadań i historii kartkówek aplikacja układa tę samą kartkówkę (te same zadania i kolejność
+w wersjach A i B), a inne ziarno daje inną. Puste pole losuje jak dawniej. Klucz odpowiedzi
+jest zakodowany na kartce, więc zmiana ziarna nie wpływa na ocenianie. Test: `test/test_seed.py`.
+
+## 18. Dowolna liczba zadań
+Zamiast pięciu gotowych układów nauczyciel ustawia sam liczbę zadań zamkniętych (5–20)
+i otwartych (0–5) przyciskami −/+. Jedno otwarte zajmuje miejsce dwóch zamkniętych, więc przy
+5 otwartych mieści się 10 zamkniętych. Kartki wydrukowane wcześniej czytają się jak dotąd; nowe
+układy przeczyta tylko ta lub nowsza wersja aplikacji.
+
+## 19. Mniej klikania przy sprawdzaniu
 Zgłoszenie: za dużo zostaje dla nauczyciela. Na prawdziwych zdjęciach wątpliwych zadań było
 mało; klikanie brało się z przebiegu. Teraz po zapisanej kartce aparat działa dalej (wynik
 widać nad podglądem, stamtąd można go poprawić lub cofnąć), a kartka z pewnie odczytanymi

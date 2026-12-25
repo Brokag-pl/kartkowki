@@ -102,7 +102,8 @@ function versionView(Q,ver){
   return{closed:V.c.map(([i,perm])=>{const q=Q.closed[i],all=[q.correct,...q.wrong];return{q,opts:perm.map(j=>all[j]),good:perm.indexOf(0)}}),open:V.o.map(i=>Q.open[i])};
 }
 const payloadOf=(Q,ver)=>({num:Q.num,ver,n:Q.closed.length,g:Q.g,o:Q.o,ex:Q.ex,key:versionView(Q,ver).closed.map(c=>c.good),uid:Q.uid});
-const maxPts=(n,o)=>n+(o?10:0);
+/* o: liczba zadań otwartych albo ich podział na trzy rodzaje */
+const nOpen=o=>Array.isArray(o)?o[0]+o[1]+o[2]:o||0,maxPts=(n,o)=>n+2*nOpen(o);
 function drawCard(pen,Q,ver,ox,oy,fill){
   pen.at(ox,oy,.5**.5);const P=payloadOf(Q,ver),L=layoutOf(P),V=versionView(Q,ver),B={b:1};
   const bub=(x,y,on)=>pen.circ(x,y,2.6,{f:on?"#1b2a6b":"",s:"#444",sw:.35,n:1});
@@ -124,7 +125,7 @@ function drawCard(pen,Q,ver,ox,oy,fill){
   L.rows.forEach((r,k)=>{const it=V.closed[k],f=fitQ(it.q.q)||{z:MINZ,l:wrap(it.q.q,73,MINZ).slice(0,2)};
     if(!r.first)pen.line(14,r.y,196,r.y,.2,"#cccccc");pen.text(20.5,r.c+1.3,k+1+".",3.9,{b:1,a:"e"});lines(22.5,r.c,f.l,f.z);
     it.opts.forEach((t,j)=>{bub(optX(j),r.c,fill&&fill.answers[k]===j);lines(optX(j)+3.5,r.c,fitO("ABC"[j]+") "+t)||["ABC"[j]+") "+t],MINZ)})});
-  if(P.o){band(L.band2,"Część 2. Zadania otwarte","5 zadań po 0–2 pkt; pola „Punkty” wypełnia nauczyciel");
+  if(P.o){band(L.band2,"Część 2. Zadania otwarte",`${zad(nOpen(P.o))} po 0–2 pkt; pola „Punkty” wypełnia nauczyciel`);
     L.oheads.forEach(o=>head(o.t===1&&Q.ox?HEAD_X:HEADO[o.t],o));
     L.orows.forEach((r,i)=>{const q=V.open[i],f=fitOpen(q.q)||{z:MINZ,l:wrap(gapO(q.q),173,MINZ)},b=r.y+L.oh;
       if(!r.first)pen.line(14,r.y,196,r.y,.2,"#cccccc");pen.text(20.5,r.y+5,P.n+i+1+".",3.9,{b:1,a:"e"});f.l.slice(0,2).forEach((t,j)=>pen.text(22.5,r.y+4.8+j*4.2,t,f.z));
