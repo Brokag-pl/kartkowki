@@ -96,6 +96,10 @@ function fitOpen(t){t=gapO(t);for(const z of[4,3.9,3.8,MINZ])if(tw(t,z)<=173)ret
 function rich(pen,x,y,s,z,b2,dry){let[a,b]=s.split(AR),w;a=a.trimEnd();w=tw(a,z);if(!dry)pen.text(x,y,a,z);if(b!==undefined){b=b.trim();if(!dry)pen.arrow(x+w+1.6,y-z*.34);w+=11.4;if(!dry)pen.text(x+w,y,b,z,{b:b2});w+=tw(b,z,b2)}return w}
 const pln=(n,a,b,c)=>n===1?a:n%10>1&&n%10<5&&(n%100<12||n%100>14)?b:c;
 const zad=n=>`${n} ${pln(n,"zadanie","zadania","zadań")}`;
+/* nazwa kartkówki widoczna dla nauczyciela: data i numer z tego dnia; starsze (bez daty) zostają przy „Test nr”, jak na wydruku.
+   Q.num to numer w ramce kartki (dla skanera), nadawany automatycznie. */
+const plDate=iso=>iso.split("-").reverse().join(".");
+const quizName=Q=>Q.d?`${plDate(Q.d)}, nr ${Q.dn}`:`Test nr ${Q.num}`;
 /* quiz (zamrożony) + wersja -> dane do kodu i rysowania */
 function versionView(Q,ver){
   const V=Q.v[ver];
@@ -110,7 +114,7 @@ function drawCard(pen,Q,ver,ox,oy,fill){
   CORNERS.forEach(([x,y])=>pen.rect(x-4.5,y-4.5,9,9));dashes(encode(P)).forEach(d=>pen.rect(...d));
   let z=6;while(tw(Q.title,z,1)>156&&z>3.9)z-=.1;pen.text(14,26,Q.title,z,B);
   pen.text(196,26.5,"AB"[ver],9,{b:1,a:"e"});pen.text(187,26,"wersja",3.8,{a:"e"});
-  pen.text(14,32.6,`Test nr ${Q.num}   |   poziom ${Q.level==="mix"?"B1/B2":Q.level}   |   razem ${maxPts(P.n,P.o)} pkt`,3.9);
+  const gap=Q.d?"  |  ":"   |   ",sub=`${quizName(Q)}${gap}poziom ${Q.level==="mix"?"B1/B2":Q.level}${gap}razem ${maxPts(P.n,P.o)} pkt`;pen.text(14,32.6,sub,Q.d?Math.min(3.9,3.9*85/tw(sub,3.9)):3.9); // obok stoi „Twój numer”
   pen.text(14,40.5,"Klasa: ..............   Data: .......................",4);
   pen.text(14,48.6,"Zamaluj jedno:",3.6);pen.circ(41.5,47.3,2.4,{f:"#000"});
   pen.text(47,48.6,"Pomyłka?",3.6,B);pen.circ(68,47.3,2.4,{f:"#000"});pen.line(63.8,44.1,72.2,50.5,.8);pen.line(72.2,44.1,63.8,50.5,.8);pen.text(74,48.6,"i zamaluj inne",3.6);
@@ -137,7 +141,7 @@ function sheetPen(Q,fills){const p=new Pen(297,210);drawCard(p,Q,0,0,0,fills&&fi
 function onePen(Q,ver,fill){const p=new Pen(148.5,210);drawCard(p,Q,ver,0,0,fill);return p}
 /* arkusz z kluczem: po jednej kolumnie na wersję, w razie potrzeby kolejne strony */
 function keyPens(Q){
-  const pages=[],need=i=>{while(pages.length<=i){const p=new Pen(297,210);p.text(12,14,`Klucz odpowiedzi: ${Q.title}`,5.6,{b:1});p.text(12,20,`Test nr ${Q.num}, poziom ${Q.level==="mix"?"B1/B2":Q.level}, razem ${maxPts(Q.closed.length,Q.o)} pkt. Tylko dla nauczyciela.`,3.7);p.line(148.5,24,148.5,204,.2,"#999999");pages.push(p)}return pages[i]};
+  const pages=[],need=i=>{while(pages.length<=i){const p=new Pen(297,210);p.text(12,14,`Klucz odpowiedzi: ${Q.title}`,5.6,{b:1});p.text(12,20,`${Q.d?"Kartkówka ":""}${quizName(Q)}, poziom ${Q.level==="mix"?"B1/B2":Q.level}, razem ${maxPts(Q.closed.length,Q.o)} pkt. Tylko dla nauczyciela.`,3.7);p.line(148.5,24,148.5,204,.2,"#999999");pages.push(p)}return pages[i]};
   for(const ver of[0,1]){
     const V=versionView(Q,ver),x=ver?154:12;let pg=0,y=30,p=need(0);p.text(x,y,"Wersja "+"AB"[ver],5.2,{b:1});y+=6.5;
     const nl=(h)=>{if(y+h>203){p=need(++pg);y=30}};

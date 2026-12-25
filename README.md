@@ -15,6 +15,12 @@ i zamaluj właściwe. Gdy X nie jest wyraźny, aplikacja zapyta nauczyciela.
 
 **Stan:** działa w testach symulowanych; przed pierwszą oceną sprawdź na wydruku.
 
+## Wcześniejsze kartkówki
+Każda wydrukowana albo zapisana jako PDF kartkówka zostaje na urządzeniu. „Wcześniejsze kartkówki”
+na ekranie głównym: szukanie po dziale, dacie, godzinie i klasie, potem ponowny druk bez zmian.
+Kartkówka nazywa się datą i numerem z danego dnia („25.12.2026, nr 2”). Jeśli kartki skanuje inne
+urządzenie, wczytaj na nim kopię zapasową, inaczej pokaże tylko numer zapisany w ramce („Test nr 5”).
+
 ## Ziarno losowania
 „Ustawienia” → „Ziarno losowania”: dowolna liczba lub słowo, które ustala kolejność losowania zadań
 do kartkówek na tym urządzeniu. Puste pole oznacza zwykłe losowanie.

@@ -30,7 +30,7 @@ def until(pg,js,sec=10): # CSP aplikacji blokuje eval, więc bez wait_for_functi
 with sync_playwright() as p:
     br=p.chromium.launch();rnd=random.Random(3);cx=br.new_context(**PH);pg=newpage(cx)
     T('nazwa',pg.title()=='Kartkówka 2.0');shot(pg,'home');lay(pg,'start')
-    B(pg,'Przygotuj kartkówkę').click();shot(pg,'prep',1);lay(pg,'krok 1');T('następny numer 1',pg.input_value('#pnum')=='1');T('przyciski −/+ wyśrodkowane, czytelne',pg.evaluate("[...document.querySelectorAll('.numr .btn')].every(e=>e.textContent.trim().length===1)"))
+    B(pg,'Przygotuj kartkówkę').click();shot(pg,'prep',1);lay(pg,'krok 1');T('bez ręcznego numeru testu',pg.locator('#pnum').count()==0 and pg.evaluate('PR.num')==1);T('przyciski −/+ wyśrodkowane, czytelne',pg.evaluate("[...document.querySelectorAll('.numr .btn')].every(e=>e.textContent.trim().length===1)"))
     V=lambda:pg.evaluate('[PR.n,PR.o]')
     def ile(n):
         x=pg.get_by_role('button',name=n)
@@ -49,7 +49,7 @@ with sync_playwright() as p:
     shot(pg,'ready');lay(pg,'gotowa');B(pg,'Obejrzyj').click();shot(pg,'view');B(pg,'Klucz').click();shot(pg,'viewkey');pg.go_back()
     B(pg,'Pokaż źródła').click();T('źródła 15',pg.locator('.q .src').count()==15);shot(pg,'src');pg.go_back()
     B(pg,'Drukuj lub zapisz').click();shot(pg,'druk');f,n=dl(pg,lambda:B(pg,'Zapisz kartki').click(),'k.pdf')
-    T('PDF kartki',n=='kartkowka-test-1.pdf' and re.search(r'Pages:\s+1\n',subprocess.run(['pdfinfo',f],capture_output=True,text=True).stdout) and not subprocess.run(['qpdf','--check',f],capture_output=True).returncode)
+    T('PDF kartki',re.fullmatch(r'\d{4}-\d\d-\d\d \d\d-\d\d nr 1 [^/]+\.pdf',n) and re.search(r'Pages:\s+1\n',subprocess.run(['pdfinfo',f],capture_output=True,text=True).stdout) and not subprocess.run(['qpdf','--check',f],capture_output=True).returncode)
     B(pg,'Drukuj lub zapisz').click();f,n=dl(pg,lambda:B(pg,'Zapisz klucz').click(),'kl.pdf');t=subprocess.run(['pdftotext',f,'-'],capture_output=True,text=True).stdout;T('PDF klucza z wzorami','przykładowe poprawne odpowiedzi' in t)
     pg.evaluate("window.print=()=>{window._p=$('print').innerHTML.length};0");B(pg,'Drukuj lub zapisz').click();B(pg,'Drukuj od razu').click();until(pg,'window._p>1000');pg.pdf(path=str(OUT/'print.pdf'),prefer_css_page_size=True,print_background=True);T('wydruk z przeglądarki: 1 strona A4 poziomo',re.search(r'Pages:\s+1\n[\s\S]*841\.\d+ x 59',subprocess.run(['pdfinfo',OUT/'print.pdf'],capture_output=True,text=True).stdout))
     pg.evaluate("$('print').innerHTML=''")

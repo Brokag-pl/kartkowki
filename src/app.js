@@ -125,6 +125,8 @@ function resolveTopic(t,s,def){
 const NMIN=5,OMAX=5,maxClosed=o=>20-2*o;
 const stepper=(name,val,min,max,set)=>`<div class="numr" role="group" aria-label="Zadania ${name}">${btn("−","",()=>set(val-1),"",`aria-label="Mniej zadań: ${name}" ${val<=min?"disabled":""}`)}<div class="cnt"><span>Zadania ${name}</span><b>${val}</b></div>${btn("+","",()=>set(val+1),"",`aria-label="Więcej zadań: ${name}" ${val>=max?"disabled":""}`)}</div>`;
 const quizzes=()=>Object.values(D.quiz).sort((a,b)=>b.t-a.t),nextNum=()=>{const n=Object.values(D.quiz).reduce((m,q)=>Math.max(m,q.num),0)+1;return n>1023?1:n};
+const z2=n=>String(n).padStart(2,"0"),isoDay=t=>{const d=new Date(t);return`${d.getFullYear()}-${z2(d.getMonth()+1)}-${z2(d.getDate())}`},clock=t=>{const d=new Date(t);return`${z2(d.getHours())}:${z2(d.getMinutes())}`};
+const dayNo=d=>Object.values(D.quiz).reduce((m,q)=>q.d===d?Math.max(m,q.dn):m,0)+1;
 function usage(){const m=new Map();for(const q of Object.values(D.quiz))for(const x of[...q.closed,...q.open]){m.set(x.id,(m.get(x.id)||0)+1);m.set("f:"+x.family,(m.get("f:"+x.family)||0)+1)}return m}
 /* ziarno z ustawień: to samo ziarno daje tę samą kolejność losowania, puste = zwykłe losowanie */
 function rng(seed){let h=2166136261;for(const c of seed)h=Math.imul(h^c.codePointAt(0),16777619);
@@ -165,10 +167,13 @@ function compose(p,avoid=new Set()){
   const mk=()=>{let v;for(let i=0;i<50;i++){v=ver();if(balance(v))break}return v},v0=mk();let v1=mk();
   for(let i=0;i<50&&v1.c.filter((x,j)=>x[1].indexOf(0)===v0.c[j][1].indexOf(0)).length>p.n*.45;i++)v1=mk();
   let uid;do uid=Math.floor(Math.random()*256);while(D.quiz[p.num+"-"+uid]);
-  return{id:p.num+"-"+uid,num:p.num,uid,t:Date.now(),title:p.title.trim()||"Kartkówka",level:p.setId?(l=>l.size>1?"mix":[...l][0])(new Set([...C,...O].map(q=>q.level))):p.level,ex:p.ex,g,o:oc,ox:O.some(q=>q.sub==="Transformacje i słowotwórstwo"),heads:G.map(([k])=>HEADC[k]),closed:C.map(strip),open:O.map(strip),v:[v0,v1],extra};
+  const t=Date.now(),d=isoDay(t);
+  return{id:p.num+"-"+uid,num:p.num,uid,t,d,dn:dayNo(d),cls:(p.cls||"").trim(),title:p.title.trim()||"Kartkówka",level:p.setId?(l=>l.size>1?"mix":[...l][0])(new Set([...C,...O].map(q=>q.level))):p.level,ex:p.ex,g,o:oc,ox:O.some(q=>q.sub==="Transformacje i słowotwórstwo"),heads:G.map(([k])=>HEADC[k]),closed:C.map(strip),open:O.map(strip),v:[v0,v1],extra};
 }
 function keepQuiz(Q){if(D.quiz[Q.id])return true;Q.t=Date.now();D.quiz[Q.id]=Q;return saveQuiz(Q)} // od druku kartkówka jest zamrożona
 const quizOf=p=>Object.values(D.quiz).find(q=>q.num===p.num&&q.uid===p.uid&&same(payloadOf(q,p.ver).key,p.key))||null;
+/* to urządzenie może nie znać kartkówki (ułożona gdzie indziej): wtedy zostaje numer z ramki */
+const testName=p=>{const Q=quizOf(p);return Q?quizName(Q):`Test nr ${p.num}`},testCell=p=>{const Q=quizOf(p);return Q&&Q.d?quizName(Q):p.num};
 
 /* ================= ocenianie ================= */
 const GN=["","niedostateczny","dopuszczający","dostateczny","dobry","bardzo dobry","celujący"],gradeOf=p=>1+D.set.grades.filter(t=>p+1e-9>=t).length;
@@ -206,17 +211,15 @@ async function tryUnlock(){
 }
 document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.id==="pw")tryUnlock()});
 SC.home=()=>`<div class="bd"><div class="hd"><img src="${LOGO}" alt=""><h1>Kartkówka 2.0</h1></div>
-${btn('Przygotuj kartkówkę<small>Wybierz zadania i wydrukuj</small>',"doc",()=>{PR=null;go("prep")},"act")}${btn('Skanuj<small>Sprawdź kartki aparatem</small>',"cam",()=>go("scan"),"act p")}${btn('Wyniki<small>Listy punktów i ocen</small>',"list",()=>go("results"),"act")}
+${btn('Przygotuj kartkówkę<small>Wybierz zadania i wydrukuj</small>',"doc",()=>{PR=null;go("prep")},"act")}${btn('Skanuj<small>Sprawdź kartki aparatem</small>',"cam",()=>go("scan"),"act p")}${btn('Wyniki<small>Listy punktów i ocen</small>',"list",()=>go("results"),"act")}${btn('Wcześniejsze kartkówki<small>Znajdź i wydrukuj jeszcze raz</small>',"undo",()=>{OQ="";ON=30;go("old")},"act")}
 <div class="end"></div>${btn("Baza zadań i import z Excela","book",()=>go("base"))}
 <div><p style="margin-bottom:8px"><b>Wielkość liter</b></p>${seg(["A",'<span style="font-size:1.25em">A+</span>','<span style="font-size:1.45em">A++</span>'],D.set.text,i=>{D.set.text=i;saveSet();applyText();redo()},"","Wielkość liter")}</div>${btn("Ustawienia i kopia zapasowa","set",()=>go("settings"))}${btn("Pomoc – coś nie działa","help",()=>go("help"))}</div>`;
 
 /* ================= przygotowanie ================= */
 let PR=null;const openT=new Set();let draft=null;
-function prep(){if(!PR){const s=D.set.prep;PR={...s,subs:s.subs?s.subs.slice():null,num:nextNum(),setId:"",fill:false};if(!PR.subs)PR.subs=[...new Set(live().filter(q=>q.topic==="present and past tenses"||q.topic==="conditionals"||q.topic==="passive").map(q=>q.topic+"|"+q.sub))]}return PR}
-SC.prep=()=>{const p=prep(),sets=Object.values(D.sets).sort((a,b)=>b.t-a.t),used=Object.values(D.quiz).some(q=>q.num===p.num);
+function prep(){if(!PR){const s=D.set.prep;PR={...s,subs:s.subs?s.subs.slice():null,num:nextNum(),setId:"",cls:"",fill:false};if(!PR.subs)PR.subs=[...new Set(live().filter(q=>q.topic==="present and past tenses"||q.topic==="conditionals"||q.topic==="passive").map(q=>q.topic+"|"+q.sub))]}return PR}
+SC.prep=()=>{const p=prep(),sets=Object.values(D.sets).sort((a,b)=>b.t-a.t);
   return`${bar("Przygotuj kartkówkę")}<div class="bd"><div><div class="step">Krok 1 z 3</div><h2>Jaka to ma być kartkówka?</h2></div>
-  <div class="numr">${btn("−","",()=>{p.num=Math.max(1,p.num-1);redo()},"",'aria-label="Mniejszy numer"')}<label style="flex:1"><span class="mu">Numer testu</span><input type="number" inputmode="numeric" min="1" max="1023" value="${p.num}" id="pnum"${inp(v=>{const n=Math.round(+v);if(n>=1&&n<=1023)p.num=n})}></label>${btn("+","",()=>{p.num=Math.min(1023,p.num+1);redo()},"",'aria-label="Większy numer"')}</div>
-  ${used?`<p class="warn">Numer ${p.num} był już użyty. Aplikacja rozróżni kartki, ale Tobie łatwiej będzie z nowym numerem.</p>`:""}
   ${opt("rd",!p.setId,"Zadania z działów","Dobrane automatycznie, najpierw nieużywane","",()=>{p.setId="";redo()})}
   ${sets.map(s=>opt("rd",p.setId===s.id,"Mój zestaw: "+esc(s.name),zad(s.ids.filter(id=>allQ().has(id)&&!isHid(id)).length),"",()=>{p.setId=s.id;redo()})).join("")}
   <div class="two">${btn("Utwórz własny zestaw","plus",()=>go("setedit",{id:""}))}${p.setId?btn("Zmień ten zestaw","ed",()=>go("setedit",{id:p.setId})):""}</div>
@@ -227,6 +230,7 @@ SC.prep=()=>{const p=prep(),sets=Object.values(D.sets).sort((a,b)=>b.t-a.t),used
   <p>Razem: <b>${maxPts(p.n,p.o)} pkt</b> (zamknięte po 1, otwarte po 2).<br><small>Zadanie otwarte zajmuje na kartce tyle miejsca co dwa zamknięte.${p.o?` Przy ${p.o} ${p.o===1?"otwartym":"otwartych"} zmieści się do ${maxClosed(p.o)} zamkniętych.`:""}</small></p>
   ${opt("ck",p.ex,"Przykład przy każdym poleceniu","","",()=>{p.ex=!p.ex;redo()})}
   <label class="f">Tytuł na kartce<input type="text" maxlength="70" value="${esc(p.title)}"${inp(v=>p.title=v)}></label>
+  <label class="f">Klasa (można pominąć)<input type="text" id="pcls" maxlength="30" value="${esc(p.cls)}" placeholder="np. 2b"${inp(v=>p.cls=v)}><small>Nie drukuje się. Pomaga potem znaleźć kartkówkę.</small></label>
   ${quizzes().length?btn("Wcześniejsze kartkówki","undo",()=>go("old")):""}
   <div class="stick">${btn(p.setId?"Dalej: podgląd":"Dalej: wybór działów","nx",()=>{const b=badChar(p.title);if(b)return info("Zmień tytuł",`Znaku „${esc(b)}” nie da się wydrukować.`);p.setId?tryCompose():go("topics")},"p")}</div></div>`};
 const bookSeg=p=>seg(["Gramatyka","Matura podst.","Matura rozsz."],["","PP","PR"].indexOf(p.book||""),i=>{const b=["","PP","PR"][i];if(b===(p.book||""))return;p.book=b;p.subs=[];if(b)p.level=b==="PP"?"B1":"B2";openT.clear();redo()},"","Skąd zadania");
@@ -250,7 +254,8 @@ SC.topics=()=>{const p=prep(),book=p.book||"";if(book)return maturaTopics(p,book
   <div class="two">${btn("Zaznacz wszystko","ok",()=>{tree.forEach(([t,m])=>m.forEach((_,s)=>S.add(t+"|"+s)));setS()})}${btn("Odznacz wszystko","x",()=>{S.clear();setS()})}</div>${T}
   <div class="stick"><p>Działy: <b>${nt}</b>. Zadań do wyboru: <b>${c}</b> zamkniętych${p.o?` i <b>${o}</b> otwartych`:""}.</p>${btn("Dalej: podgląd","nx",()=>tryCompose(),"p")}</div></div>`};
 async function tryCompose(avoid,rep){
-  const p=prep();p.fill=false;let Q=compose(p,avoid);
+  const p=prep();p.fill=false;if(Object.values(D.quiz).some(q=>q.num===p.num)){p.num=nextNum();p.roll=0} // po druku kolejna kartkówka dostaje nowy numer w ramce
+  let Q=compose(p,avoid);
   if(Q.err){const few=Q.err.c<p.n,h=`<p>${few?`Potrzeba ${p.n} zadań zamkniętych z różnych rodzin, a jest ${Q.err.c}. `:""}${Q.err.o<p.o?`Potrzeba ${p.o} ${p.o===1?"zadania otwartego":"zadań otwartych"}, a jest ${Q.err.o}.`:""}</p>`;
     const r=await dialog("Za mało zadań",h,[...(few?[]:[["Dobierz otwarte z innych działów","plus",1,"p"]]),[p.setId?"Wróć i zmień zestaw":"Wróć i wybierz więcej","back",0]]);
     if(!r)return;p.fill=true;Q=compose(p,avoid);if(Q.err)return info("Nadal za mało zadań","Wybierz więcej działów albo kartkę bez zadań otwartych.")}
@@ -259,28 +264,44 @@ async function tryCompose(avoid,rep){
 const getQ=id=>D.quiz[id]||(draft&&draft.id===id?draft:null),gone=()=>{setTimeout(()=>go("home",{},true));return'<div class="bd"></div>'};
 SC.ready=a=>{const Q=getQ(a.id);if(!Q)return gone();const kept=!!D.quiz[Q.id];
   return`${bar("Przygotuj kartkówkę")}<div class="bd"><div><div class="step">${a.old?"Wcześniejsza kartkówka":"Krok 3 z 3"}</div><h2>${a.old?esc(Q.title):"Kartkówka gotowa"}</h2></div>
-  <div class="box"><div><b>Test nr ${Q.num}, poziom ${lvl(Q.level)}</b></div><div>Wersje A i B, dwie na stronie A4</div><div>${Q.closed.length} zadań zamkniętych: ${Q.closed.length} pkt</div>${Q.o?`<div>Zadania otwarte: ${Q.open.length}, za ${2*Q.open.length} pkt</div>`:""}<div><b>Razem: ${maxPts(Q.closed.length,Q.o)} pkt</b></div>${kept?`<div class="okt">Zapisana ${today(Q.t)}</div>`:""}</div>
+  <div class="box"><div><b>${quizName(Q)}, poziom ${lvl(Q.level)}</b></div><div>${esc(shortTopics(Q))}</div>${Q.cls?`<div>Klasa: ${esc(Q.cls)}</div>`:""}<div>Wersje A i B, dwie na stronie A4</div><div>${Q.closed.length} zadań zamkniętych: ${Q.closed.length} pkt</div>${Q.o?`<div>Zadania otwarte: ${Q.open.length}, za ${2*Q.open.length} pkt</div>`:""}<div><b>Razem: ${maxPts(Q.closed.length,Q.o)} pkt</b></div>${kept?`<div class="okt">Zapisana ${today(Q.t)}</div>`:""}</div>
   ${Q.extra?`<p class="warn">Zadania otwarte spoza wybranych działów: ${Q.extra}. Zobacz je w „Pokaż źródła zadań”.</p>`:""}
   ${btn("Obejrzyj kartkę","eye",()=>go("view",{id:Q.id}))}${btn("Pokaż źródła zadań","book",()=>go("src",{id:Q.id}))}
   ${a.old||!PR?"":btn("Wylosuj inne zadania","undo",()=>{const av=new Set([...Q.closed,...Q.open].map(q=>q.id));PR.roll=(PR.roll||0)+1;if(kept){PR.num=nextNum();PR.roll=0}tryCompose(av,true)})}
-  ${btn("Zapisz jako mój zestaw","plus",async()=>{const n=await askText("Nazwa zestawu",`Test ${Q.num}`);if(!n)return;const s={id:uidS(),name:n,ids:[...Q.closed,...Q.open].map(q=>q.id),t:Date.now()};D.sets[s.id]=s;if(put("sets",D.sets))toast("Zapisano zestaw „"+esc(n)+"”.")})}
+  ${btn("Zapisz jako mój zestaw","plus",async()=>{const n=await askText("Nazwa zestawu",Q.d?`Kartkówka ${quizName(Q)}`:`Test ${Q.num}`);if(!n)return;const s={id:uidS(),name:n,ids:[...Q.closed,...Q.open].map(q=>q.id),t:Date.now()};D.sets[s.id]=s;if(put("sets",D.sets))toast("Zapisano zestaw „"+esc(n)+"”.")})}
   <div class="stick">${btn("Drukuj lub zapisz PDF","pr",()=>output(Q),"p")}</div></div>`};
 async function output(Q){
   const r=await dialog("Drukuj lub zapisz",'<p>Drukuj w skali 100%, na białym papierze. Potem przetnij kartkę A4 na pół.</p>',[["Zapisz kartki (PDF)","dl","pdf","p"],["Drukuj od razu","pr","print"],["Zapisz klucz odpowiedzi (PDF)","key","key"],["Anuluj","x",null]]);
-  if(!r)return;if(!keepQuiz(Q))return redo();const nm=`test-${Q.num}`;
-  if(r==="pdf")await save(`kartkowka-${nm}.pdf`,toPDF([sheetPen(Q)],`${Q.title} – test ${Q.num}`));
-  if(r==="key")await save(`klucz-${nm}.pdf`,toPDF(keyPens(Q),`Klucz – test ${Q.num}`));
+  if(!r)return;if(!keepQuiz(Q))return redo();const nm=fileName(Q);
+  if(r==="pdf")await save(`${nm}.pdf`,toPDF([sheetPen(Q)],`${Q.title} – ${quizName(Q)}`));
+  if(r==="key")await save(`${nm} klucz.pdf`,toPDF(keyPens(Q),`Klucz – ${quizName(Q)}`));
   if(r==="print"){await font();$("print").innerHTML=toSVG(sheetPen(Q));setTimeout(()=>window.print(),60)}
   redo();
 }
 window.addEventListener("afterprint",()=>$("print").innerHTML="");
 let fontP=null;const font=()=>fontP=fontP||Promise.all([["r","normal"],["b","bold"]].map(([k,w])=>new FontFace("KK Sans",b64(FONTD[k].ttf),{weight:w}).load().then(f=>document.fonts.add(f)))).catch(()=>{});
 let zoom=false,vv=0;
-SC.view=a=>{const Q=getQ(a.id);if(!Q)return gone();font();return`${bar(`Test nr ${Q.num}`)}<div class="bd">${seg(["Wersja A","Wersja B","Klucz"],vv,i=>{vv=i;redo()},"","Widok")}${btn(zoom?"Pomniejsz":"Powiększ","find",()=>{zoom=!zoom;redo()})}
+SC.view=a=>{const Q=getQ(a.id);if(!Q)return gone();font();return`${bar(quizName(Q))}<div class="bd">${seg(["Wersja A","Wersja B","Klucz"],vv,i=>{vv=i;redo()},"","Widok")}${btn(zoom?"Pomniejsz":"Powiększ","find",()=>{zoom=!zoom;redo()})}
   ${(vv===2?keyPens(Q):[onePen(Q,vv)]).map(p=>`<div class="card ${zoom?"z":""}" tabindex="0" aria-label="Podgląd kartki">${toSVG(p)}</div>`).join("")}</div>`};
 SC.src=a=>{const Q=getQ(a.id);if(!Q)return gone();const row=(q,i)=>`<div class="q"><b>${i+1}.</b> ${esc(q.q)}<br>→ <b>${esc(q.open?q.answers.join(" / "):q.correct)}</b><div class="src">${esc(tName(q.topic))}${q.sub?" › "+esc(sName(q.sub)):""}, ${q.level}<br>Źródło: ${esc(refT(q))}</div></div>`;
-  return`${bar("Źródła zadań")}<div class="bd"><p>Test nr ${Q.num}. Na kartkach A i B kolejność jest inna.</p>${Q.closed.concat(Q.open).map(row).join("")}</div>`};
-SC.old=()=>`${bar("Wcześniejsze kartkówki")}<div class="bd"><p>Możesz je wydrukować jeszcze raz. Są takie same jak w dniu druku, nawet po zmianach w bazie.</p>${quizzes().map(Q=>btn(`Test nr ${Q.num}: ${esc(Q.title)}<small>${today(Q.t)}, ${lvl(Q.level)}, ${maxPts(Q.closed.length,Q.o)} pkt</small>`,"doc",()=>go("ready",{id:Q.id,old:1}),"",'style="justify-content:flex-start;text-align:left"')).join("")}</div>`;
+  return`${bar("Źródła zadań")}<div class="bd"><p>${quizName(Q)}. Na kartkach A i B kolejność jest inna.</p>${Q.closed.concat(Q.open).map(row).join("")}</div>`};
+/* ---- wcześniejsze kartkówki: szukanie po tym, co nauczyciel pamięta ---- */
+let OQ="",ON=30;
+const quizTopics=Q=>[...new Set([...Q.closed,...Q.open].map(q=>tName(q.topic)))];
+const shortTopics=Q=>{const t=quizTopics(Q);return t.length>3?`${t.slice(0,3).join(", ")} i ${t.length-3} więcej`:t.join(", ")};
+const quizDay=Q=>Q.d?new Date(Q.d+"T12:00").getTime():Q.t,quizWhen=Q=>`${today(quizDay(Q))}, ${clock(Q.t)}`;
+/* nazwa pliku: data z przodu, żeby pliki układały się po kolei */
+function fileName(Q){const t=quizTopics(Q),n=t.length>2?`${t.length} ${pln(t.length,"dział","działy","działów")}`:t.join(", ");
+  return`${Q.d||isoDay(Q.t)} ${clock(Q.t).replace(":","-")} ${Q.d?"nr "+Q.dn:"test "+Q.num} ${n}`.replace(/[\\/:*?"<>|]+/g,"-").slice(0,80).trim()}
+function quizHay(Q){const d=plDate(Q.d||isoDay(Q.t)),subs=[...Q.closed,...Q.open].map(q=>sName(q.sub||""));
+  return[quizName(Q),today(quizDay(Q)),d,clock(Q.t),...quizTopics(Q),...new Set(subs),Q.cls?"klasa "+Q.cls:"",Q.title,lvl(Q.level)].map(flat).join(" ")}
+function oldList(){
+  const w=OQ.split(/\s+/).map(flat).filter(Boolean),all=quizzes(),L=all.filter(Q=>{const h=quizHay(Q);return w.every(x=>h.includes(x))});
+  if(!all.length)return"<p><b>Nie ma jeszcze żadnej.</b> Kartkówka zapisuje się tutaj, gdy ją wydrukujesz albo zapiszesz jako PDF.</p>";
+  if(!L.length)return"<p><b>Nic nie pasuje.</b> Wpisz mniej, na przykład sam dział albo sam miesiąc.</p>";
+  return L.slice(0,ON).map(Q=>btn(`${quizWhen(Q)} · ${Q.d?"nr "+Q.dn:"test nr "+Q.num}<small>${esc(shortTopics(Q))}</small><small>${Q.cls?"klasa "+esc(Q.cls)+" · ":""}${lvl(Q.level)} · ${maxPts(Q.closed.length,Q.o)} pkt${Q.title!==DEF.prep.title?" · "+esc(Q.title):""}</small>`,"",()=>go("ready",{id:Q.id,old:1}),"old")).join("")+(L.length>ON?btn("Pokaż więcej","list",()=>{ON+=30;redo()}):"")}
+SC.old=()=>`${bar("Wcześniejsze kartkówki")}<div class="bd">${quizzes().length?`<label class="f">Szukaj<input type="search" id="oq" value="${esc(OQ)}" placeholder="np. strona bierna, grudnia, 2b"${inp(v=>{OQ=v;ON=30;$("oldl").innerHTML=oldList()})}><small>Data, godzina, dział albo klasa. Najnowsze są na górze.</small></label>`:""}<div id="oldl" class="it">${oldList()}</div>
+  <p class="mu">Po wydrukowaniu jeszcze raz kartki są takie same jak za pierwszym razem. Lista jest zapisana na tym urządzeniu; na inne przeniesiesz ją kopią zapasową (Ustawienia).</p></div>`;
 async function askText(title,val="",hint=""){let v=val;const r=await dialog(title,()=>`${hint?`<p>${hint}</p>`:""}<input type="text" maxlength="60" value="${esc(val)}" aria-label="${title}"${inp(x=>v=x)}>`,[["Zapisz","ok",1,"p"],["Anuluj","x",0]]);return r?v.trim()||val:""}
 
 /* zapis pliku */
@@ -380,7 +401,7 @@ async function decodeSrc(src,w,h,forced){
 }
 SC.camera=a=>{if(!openList(sid))return gone();const s=D.ses[sid],f=a.f;
   return`<div class="bar"><h1>${esc(s.name)}<small>Zapisano: ${kart(recs(s).length)}${waiting(s).length?`, do sprawdzenia: ${waiting(s).length}`:""}</small></h1></div>${savedBar(s)}<div class="view"><video id="vid" playsinline muted autoplay></video><svg class="ov" id="ov" preserveAspectRatio="xMidYMid meet"></svg></div>
-  <div class="hint" aria-live="polite"><span id="ht">Pokaż całą kartkę z 4 czarnymi rogami</span><small id="hs">${f?`Tryb ręczny: test nr ${f.num}, wersja ${"AB"[f.ver]}`:"Zdjęcie zrobi się samo."}</small></div>
+  <div class="hint" aria-live="polite"><span id="ht">Pokaż całą kartkę z 4 czarnymi rogami</span><small id="hs">${f?`Tryb ręczny: ${testName(f)}, wersja ${"AB"[f.ver]}`:"Zdjęcie zrobi się samo."}</small></div>
   <div class="ft">${btn("Włącz latarkę","bolt",()=>{const t=stream&&stream.getVideoTracks()[0];if(!t)return;torch=!torch;t.applyConstraints({advanced:[{torch}]}).then(()=>{$("tb").querySelector("span").textContent=torch?"Wyłącz latarkę":"Włącz latarkę"},()=>{torch=false;hint("Latarka nie działa w tym telefonie")})},"",'id="tb" hidden')}${btn("Aparat telefonu","cam",()=>photo(true))}${btn("Z galerii","img",()=>photo())}${btn("Nie czyta?","help",()=>go("help",{scan:1}))}${waiting(s).length?btn(`Zakończ i sprawdź (${waiting(s).length})`,"ok",()=>checkNext(s,true),"p"):btn("Zakończ","ok",()=>go("session",{id:sid},true))}</div>`};
 SC.camera.after=()=>startCam();
 const WHYS={dark:["Za ciemno","Włącz światło albo latarkę."],blur:["Widzę rogi, ale obraz jest nieostry","Podejdź bliżej, trzymaj telefon spokojnie, unikaj odblasku."],corners:["Pokaż całą kartkę z 4 czarnymi rogami","Zdjęcie zrobi się samo."]};
@@ -476,7 +497,7 @@ async function photo(cam){
 const cleanP=r=>({num:r.num,ver:r.ver,n:r.n,g:r.g,o:r.o,ex:r.ex,key:r.key,uid:r.uid});
 function found(r){
   const s=D.ses[sid],p=cleanP(r);s.keys=s.keys||{};const kk=[p.num,p.uid,p.ver].join("-"),qk=D.quiz[p.num+"-"+p.uid],kn=s.keys[kk]||(qk&&payloadOf(qk,p.ver));
-  if(kn&&!same(kn.key,p.key)&&!r.forced){info("Kod w ramce nie zgadza się z tym testem",`Kartka podaje inny klucz niż zapisany dla testu nr ${p.num}, wersja ${"AB"[p.ver]}. Nic nie zapisano. Zrób drugie zdjęcie albo wybierz test ręcznie: „Nie czyta?”, „Ramka zniszczona”.`).then(()=>{if(cur.name==="camera")startCam()});return}
+  if(kn&&!same(kn.key,p.key)&&!r.forced){info("Kod w ramce nie zgadza się z tym testem",`Kartka podaje inny klucz niż zapisany w tym urządzeniu (${quizName(qk||{num:p.num})}, wersja ${"AB"[p.ver]}). Nic nie zapisano. Zrób drugie zdjęcie albo wybierz test ręcznie: „Nie czyta?”, „Ramka zniszczona”.`).then(()=>{if(cur.name==="camera")startCam()});return}
   signal();if(!s.keys[kk]){s.keys[kk]=p;saveSes(s)}
   const v=verdict(r),c={p,number:r.numberDoubt?0:r.number,answers:r.answers.map((a,i)=>r.why[i]==="ok"?a:r.why[i]==="blank"?-1:r.guess&&r.guess[i]>=0?r.guess[i]:null),guess:r.guess||[],open:p.o?r.open.slice():[],marks:v.marks,blanks:v.blanks,many:v.review.includes("many"),why:r.why,owhy:r.owhy,crops:r.crops||{},nd:r.numberDoubt||!!r.forced,sig:sigOf(r),read:{answers:r.answers,why:r.why}};
   if(r.forced)c.number=r.number;
@@ -514,7 +535,7 @@ function pic(c){if(!c)return"";if(!c.u){const v=document.createElement("canvas")
 SC.review=()=>{const c=pend;if(!c)return gone();const n0=c.number>=1&&c.number<=39,left=(n0?0:1)+c.answers.filter(a=>a===null).length+(c.p.o?c.open.filter(x=>x==null).length:0),todo=c.nd||c.marks.length;
   const row=i=>`<div class="it ${c.answers[i]===null?"miss":""}"><b>Zadanie ${i+1}</b><span>${WT[c.why&&c.why[i]]||""}${c.guess&&c.guess[i]>=0?` <b>Propozycja: ${"ABC"[c.guess[i]]}.</b>`:""}</span>${pic(c.crops[i])}${seg(["A","B","C","brak"],c.answers[i]===null?-1:c.answers[i]<0?3:c.answers[i],k=>{c.answers[i]=k===3?-1:k;redo()},"",`Odpowiedź w zadaniu ${i+1}`)}</div>`;
   const s=D.ses[sid],drop=async()=>{if(c.q){if(!await dialog("Nie zapisywać tej kartki?","<p>Zniknie z kartek do sprawdzenia. Żeby ją ocenić, trzeba będzie zeskanować ją jeszcze raz.</p>",[["Nie, zostaw","back",0,"p"],["Tak, usuń","x",1,"del"]]))return;const old=s.todo;s.todo=waiting(s).filter(t=>t.id!==c.q);if(!saveSes(s)){s.todo=old;return}pend=null;return checkNext(s,true)}pend=null;go("camera",{},true)};
-  return`${c.q?`<div class="bar"><h1>Sprawdzanie odłożonych<small>Zostało: ${waiting(s).length}</small></h1></div>`:""}<div class="okb ${todo?"":"flash"}"${todo?' style="background:#7a4d00"':""}>${I(todo?"eye":"ok")}<div>${c.hand?"Wpisz odpowiedzi z kartki":todo?"Karta odczytana, sprawdź wątpliwe miejsca":"Karta odczytana"}<small>${n0?`Uczeń nr ${c.number}`:"Numer ucznia do ustawienia"}, wersja ${"AB"[c.p.ver]}, test nr ${c.p.num}</small></div></div><div class="bd" style="gap:9px">
+  return`${c.q?`<div class="bar"><h1>Sprawdzanie odłożonych<small>Zostało: ${waiting(s).length}</small></h1></div>`:""}<div class="okb ${todo?"":"flash"}"${todo?' style="background:#7a4d00"':""}>${I(todo?"eye":"ok")}<div>${c.hand?"Wpisz odpowiedzi z kartki":todo?"Karta odczytana, sprawdź wątpliwe miejsca":"Karta odczytana"}<small>${n0?`Uczeń nr ${c.number}`:"Numer ucznia do ustawienia"}, wersja ${"AB"[c.p.ver]}<br>${testName(c.p)}</small></div></div><div class="bd" style="gap:9px">
   ${c.many&&!c.hand?`<p class="warn"><b>Niejasnych albo pustych miejsc: ${c.marks.length+c.blanks.length} z ${c.p.n}.</b> Porównaj ekran z papierową kartką.</p>`:""}
   ${c.clash?`<p class="warn"><b>Z numerem ${c.number} czeka już inna kartka.</b> Sprawdź numer na obu.</p>`:""}
   ${c.nd?`<h2>Numer z dziennika</h2>${c.hand?"":"<small>Nie jest pewny. Wpisz go z kartki.</small>"}${pic(c.crops.num)}${numCtl(c,redo)}`:""}
@@ -529,7 +550,7 @@ async function commit(c,from){ // from = {sid,number} przy poprawianiu
   if(!(c.number>=1&&c.number<=39)){c.nd=true;if(cur.name==="review")redo();return info("Wpisz numer z dziennika","Numer od 1 do 39.")}
   const nr={number:c.number,p:c.p,answers:c.answers.slice(),open:c.p.o?c.open.slice():[],t:Date.now()},old=s.res[c.number],oth=recs(s).find(r=>r.p.num!==c.p.num||r.p.uid!==c.p.uid);
   if(!from&&!Object.keys(s.res).every(k=>k==c.number)&&oth&&!recs(s).some(r=>r.p.num===c.p.num&&r.p.uid===c.p.uid)){
-    const same0=oth.p.num===c.p.num;const r=await dialog("To kartka z innego testu",`<p>${same0?`Na liście jest inna kartkówka o tym samym numerze ${c.p.num}.`:`Lista „${esc(s.name)}” ma wyniki testu nr ${oth.p.num}, a ta kartka to test nr ${c.p.num}.`}</p>`,[["Zapisz mimo to","ok",1],["Nie zapisuj","x",0,"p"]]);if(!r){if(cur.name==="camera"){pend=null;startCam()}return}}
+    const a=testName(oth.p),b=testName(c.p);const r=await dialog("To kartka z innego testu",`<p>${a===b?`Na liście jest inna kartkówka o tej samej nazwie (${b}).`:`Lista „${esc(s.name)}” ma wyniki innej kartkówki (${a}), a ta kartka to ${b}.`}</p>`,[["Zapisz mimo to","ok",1],["Nie zapisuj","x",0,"p"]]);if(!r){if(cur.name==="camera"){pend=null;startCam()}return}}
   if(old&&!(from&&from.number===c.number)){const a=score(old),b=score(nr),r=await dialog(`Uczeń nr ${c.number} ma już wynik`,`<p>Zapisany: <b>${pl(a.pts)}/${a.max}</b>, ocena ${a.grade}.<br>Nowy: <b>${pl(b.pts)}/${b.max}</b>, ocena ${b.grade}.</p><p>Jeśli to kartka innego ucznia, wybierz „Zmień numer ucznia” i wpisz właściwy numer.</p>`,[["Zostaw stary wynik","back",0,"p"],["Zmień numer ucznia","ed",2],["Zastąp nowym","ok",1]]);
     if(r===2){if(from)return;c.nd=true;pend=c;return cur.name==="review"?redo():go("review",{},true)}if(!r){if(!from){lastSig=c.sig||"";lastRead=c.read||null;pend=null;if(c.q){const t=s.todo;s.todo=waiting(s).filter(x=>x.id!==c.q);if(!saveSes(s))s.todo=t;return checkNext(s,true)}go("camera",{},true)}return}}
   const snap=structuredClone(s.res),todo=s.todo,id=c.q||c.drop;if(from&&from.number!==c.number)delete s.res[from.number];s.res[c.number]=nr;if(id)s.todo=waiting(s).filter(t=>t.id!==id);
@@ -543,7 +564,7 @@ SC.result=a=>{const s=openList(a.sid),r=s&&s.res[a.n];if(!r)return gone();const 
   const det=V&&(e.wrong.length||r.p.o)?`<details class="box"><summary style="min-height:44px;font-weight:700">Szczegóły błędów</summary>${e.wrong.map(i=>{const c=V.closed[i-1],x=r.answers[i-1];return`<div><b>${i}.</b> ${esc(c.q.q)}<br>Uczeń: ${x<0?"brak odpowiedzi":esc(c.opts[x])}. Poprawnie: <b>${esc(c.q.correct)}</b>${c.q.hint?`<br><span class="mu">${esc(c.q.hint)}</span>`:""}</div>`}).join("")}${V.open.map((q,i)=>`<div><b>${r.p.n+i+1}.</b> (${pl(r.open[i]||0)} pkt) ${esc(q.q)}<br>Wzór: <b>${esc(q.answers.join(" / "))}</b></div>`).join("")}</details>`:"";
   return`${a.scan?`<div class="okb">${I("ok")}<div>Wynik zapisany<small>Lista: ${esc(s.name)}</small></div></div>`:bar(`Uczeń nr ${r.number}`)}<div class="bd">${a.scan?`<h2>Uczeń nr ${r.number}</h2>`:""}
   <div class="sc"><small>Punkty</small><div class="b">${pl(e.pts)}/${e.max}</div><div class="pr"><div><b>${pl(Math.round(e.pct*10)/10)}%</b><small>wynik</small></div><div><b>${e.grade}</b><small>ocena: ${GN[e.grade]}</small></div></div></div>
-  <p>Test nr ${r.p.num}, wersja ${"AB"[r.p.ver]}<br>Zadania zamknięte: <b>${e.c} z ${r.p.n}</b>${r.p.o?`<br>Zadania otwarte: <b>${pl(e.o)} z ${2*nOpen(r.p.o)}</b>`:""}</p><h2>Co odczytano</h2><div class="gr">${r.p.key.map((k,i)=>{const x=r.answers[i];return`<span class="${x===k?"":"no"}">${i+1}. ${x<0?"–":"ABC"[x]}${x===k?" ✓":` → ${"ABC"[k]}`}</span>`}).join("")}</div><small>Zielone: dobrze. Czerwone: źle, po strzałce poprawna. Kreska: brak odpowiedzi.</small>${det}
+  <p>${testName(r.p)}, wersja ${"AB"[r.p.ver]}<br>Zadania zamknięte: <b>${e.c} z ${r.p.n}</b>${r.p.o?`<br>Zadania otwarte: <b>${pl(e.o)} z ${2*nOpen(r.p.o)}</b>`:""}</p><h2>Co odczytano</h2><div class="gr">${r.p.key.map((k,i)=>{const x=r.answers[i];return`<span class="${x===k?"":"no"}">${i+1}. ${x<0?"–":"ABC"[x]}${x===k?" ✓":` → ${"ABC"[k]}`}</span>`}).join("")}</div><small>Zielone: dobrze. Czerwone: źle, po strzałce poprawna. Kreska: brak odpowiedzi.</small>${det}
   ${V?"":'<p class="mu">Ocena pochodzi z klucza w ramce kartki. Treści zadań nie ma na tym urządzeniu.</p>'}
   <div class="end"></div>${btn("Popraw numer, wersję lub punkty","ed",()=>{EC=null;go("edit",{sid:s.id,n:r.number,scan:a.scan})})}
   ${a.undo?btn("Cofnij zapis tego wyniku","undo",()=>{const x=s.res[a.n];if(a.undo.old)s.res[a.n]=a.undo.old;else delete s.res[a.n];saveSes(s);lastSig="";go("camera",{},true);toast("Zapis cofnięty.","Przywróć",()=>{s.res[x.number]=x;saveSes(s);redo()},6)}):a.scan?"":btn("Usuń ten wynik","bin",()=>delRes(s,r))}
@@ -553,16 +574,16 @@ async function delRes(s,r){const e=score(r);if(!await dialog(`Usunąć wynik ucz
 let EC=null;
 SC.edit=a=>{const s=openList(a.sid),r=s&&s.res[a.n];if(!r)return gone();if(!EC)EC={number:r.number,p:r.p,answers:r.answers.slice(),open:(r.open||[]).slice()};const c=EC,Q=quizOf(r.p);
   const setV=v=>{if(v===c.p.ver)return;const p=Q?payloadOf(Q,v):(s.keys||{})[[c.p.num,c.p.uid,v].join("-")]||(r.p.ver===v?r.p:null);if(!p)return info(`Nie znam klucza wersji ${"AB"[v]}`,"Zeskanuj jedną nieuszkodzoną kartkę tej wersji albo przenieś kopię zapasową z komputera.");c.p=p;redo()};
-  return`${bar("Popraw wynik")}<div class="bd"><h2>Numer z dziennika</h2>${numCtl(c,redo)}<h2>Wersja testu nr ${c.p.num}</h2>${seg(["A","B"],c.p.ver,setV,"","Wersja")}
+  return`${bar("Popraw wynik")}<div class="bd"><h2>Numer z dziennika</h2>${numCtl(c,redo)}<h2>Wersja</h2><small>${testName(c.p)}</small>${seg(["A","B"],c.p.ver,setV,"","Wersja")}
   ${btn("To inny test","doc",()=>{EM=r;go("manual",{ed:1,sid:s.id,n:r.number})})}
   ${c.p.o?`<h2>Zadania otwarte</h2>${openCtl(c,redo)}`:""}<h2>Zadania zamknięte</h2><small>Granatowe: odpowiedź ucznia. Zielona ramka: poprawna.</small>${ansCtl(c,c.answers.map((_,i)=>i),redo)}
   <div class="stick">${btn(`Zapisz: ${pl(score(c).pts)} z ${score(c).max} pkt`,"ok",()=>commit(c,{sid:s.id,number:r.number}),"p",c.p.o&&c.open.some(x=>x==null)?"disabled":"")}</div></div>`};
 /* ręczny wybór testu i wersji, gdy ramka jest zniszczona */
 let MN=null,EM=null;
-SC.manual=a=>{const s=openList(a.sid||sid);if(!s)return gone();const T=new Map();quizzes().forEach(Q=>T.set(Q.num+"-"+Q.uid,{n:Q.num,t:Q.title,p:[payloadOf(Q,0),payloadOf(Q,1)]}));
-  for(const x of Object.values(D.ses))for(const p of Object.values(x.keys||{})){const k=p.num+"-"+p.uid;if(!T.has(k))T.set(k,{n:p.num,t:"poznany z kartki",p:[]});const e=T.get(k);if(!e.p[p.ver])e.p[p.ver]=p}
+SC.manual=a=>{const s=openList(a.sid||sid);if(!s)return gone();const T=new Map();quizzes().forEach(Q=>T.set(Q.num+"-"+Q.uid,{n:quizName(Q),t:`${quizWhen(Q)}. ${shortTopics(Q)}${Q.cls?", klasa "+Q.cls:""}`,p:[payloadOf(Q,0),payloadOf(Q,1)]}));
+  for(const x of Object.values(D.ses))for(const p of Object.values(x.keys||{})){const k=p.num+"-"+p.uid;if(!T.has(k))T.set(k,{n:`Test nr ${p.num}`,t:"poznany z kartki",p:[]});const e=T.get(k);if(!e.p[p.ver])e.p[p.ver]=p}
   if(!MN||!T.has(MN.k)){const f=recs(s).map(r=>r.p.num+"-"+r.p.uid).pop();MN={k:T.has(f)?f:T.size?[...T.keys()][0]:"",ver:0}}const e=T.get(MN.k),p=e&&e.p[MN.ver];
-  return`${bar("Wybór ręczny")}<div class="bd"><h2>Który to test?</h2>${T.size?[...T].slice(0,a.all?999:6).map(([k,t])=>opt("rd",MN.k===k,`Test nr ${t.n}`,esc(t.t),"",()=>{MN.k=k;redo()})).join(""):'<p class="warn">To urządzenie nie zna jeszcze żadnego testu. Zeskanuj najpierw jedną nieuszkodzoną kartkę albo przenieś kopię zapasową z komputera (Ustawienia).</p>'}
+  return`${bar("Wybór ręczny")}<div class="bd"><h2>Który to test?</h2>${T.size?[...T].slice(0,a.all?999:6).map(([k,t])=>opt("rd",MN.k===k,t.n,esc(t.t),"",()=>{MN.k=k;redo()})).join(""):'<p class="warn">To urządzenie nie zna jeszcze żadnego testu. Zeskanuj najpierw jedną nieuszkodzoną kartkę albo przenieś kopię zapasową z komputera (Ustawienia).</p>'}
   ${T.size>6&&!a.all?btn("Pokaż starsze testy","list",()=>{cur.a.all=1;redo()}):""}
   ${T.size?`<h2>Wersja</h2>${seg(["A","B"],MN.ver,i=>{MN.ver=i;redo()},"","Wersja")}${p?"":`<p class="warn">Klucz wersji ${"AB"[MN.ver]} tego testu nie jest znany na tym urządzeniu.</p>`}`:""}
   <div class="stick">${a.ed?btn("Zmień test tego wyniku","ok",()=>{const r=EM;EC={number:r.number,p,answers:Array.from({length:p.n},(_,i)=>r.answers[i]??-1),open:Array.from({length:nOpen(p.o)},(_,i)=>r.open[i]??null)};back()},"p",p?"":"disabled")
@@ -580,6 +601,7 @@ SC.help=a=>{const d=(t,l,x="")=>`<details class="box"${x}><summary>${t}</summary
   ${d("Zły numer ucznia albo pomyłka",["Otwórz Wyniki, listę i ucznia. Wybierz „Popraw numer, wersję lub punkty”.","Po usunięciu przez 6 sekund działa przycisk „Cofnij”."])}
   ${d("Hasło do bazy",["Hasło wpisuje się raz na każdym urządzeniu. Zaznacz „Pokaż hasło”, żeby zobaczyć litery.","Wielkość liter nie ma znaczenia. Słowa oddziel spacją albo myślnikiem.","Aplikacja znów pyta o hasło? Pewnie wyczyszczono dane przeglądarki. Wpisz hasło, potem wczytaj kopię zapasową."])}
   ${d("Usunięta lista, kosz i plik Excel",["„Usuń listę” przenosi ją do kosza. Wyniki, „Kosz”, „Przywróć”.","Wyniki, „Wszystkie listy do Excela” zapisuje jeden plik: spis list, po jednym arkuszu na listę i arkusz „Usunięte listy”.","Lista usunięta także z kosza nie wraca do aplikacji, ale jej wyniki zostają w tym arkuszu."])}
+  ${d("Powtórzyć dawną kartkówkę",["Na ekranie głównym dotknij „Wcześniejsze kartkówki”.","Szukaj po tym, co pamiętasz: dział, miesiąc, data albo klasa. Dotknij kartkówki i wydrukuj ją jeszcze raz.","Trafiają tam kartkówki wydrukowane albo zapisane jako PDF na tym urządzeniu. Z innego urządzenia przenosi je kopia zapasowa."])}
   ${d("Kopia zapasowa i drugi telefon lub komputer",["Ustawienia, „Zapisz kopię do pliku”. Wyślij plik do siebie, na przykład mailem.","Na drugim urządzeniu: Ustawienia, „Wczytaj kopię z pliku”. Nic nie zginie, dane się połączą.","Zrób kopię po każdym większym sprawdzaniu. Wyczyszczenie danych Chrome usuwa wyniki."])}
   ${d("Nie słychać dźwięku albo nie ma wibracji",["Sprawdź głośność multimediów w telefonie, nie tylko dzwonka.","W Ustawieniach aplikacji włącz dźwięk i wibrację i dotknij nazwy, żeby wypróbować."])}
   <h2>Stan aplikacji</h2><div class="box"><div>Aparat: <b id="hc">sprawdzam…</b></div><div>Zapisane: <b>${kart(n)}</b>, listy: <b>${sess().length}</b></div><div>Baza zadań: <b>${locked?"zamknięta, trzeba wpisać hasło":"otwarta"}</b></div><div>Bez internetu: <b>${!PWA?"tak, to plik z dysku":navigator.serviceWorker&&navigator.serviceWorker.controller?"tak":"jeszcze nie, odśwież raz z internetem"}</b></div>${STATS.photo?`<div>Ostatnie zdjęcie przy skanowaniu: <b>${STATS.photo.w}×${STATS.photo.h}</b>, ${pl(Math.round(STATS.photo.ms/100)/10)} s</div>`:""}<div>Wersja: ${BUILD}</div></div></div>`};
@@ -592,8 +614,8 @@ SC.results=()=>{const L=sess(),T=trashed();return`${bar("Wyniki")}<div class="bd
 function setState(s,del,gone){const old={del:s.del,gone:s.gone};Object.assign(s,{del,gone});if(saveSes(s))return true;Object.assign(s,old);return false}
 SC.trash=()=>{const T=trashed();return`${bar("Kosz")}<div class="bd"><p>Tu trafiają usunięte listy. Możesz je przywrócić w każdej chwili. W pliku Excel nadal są, w arkuszu „Usunięte listy”.</p>${T.map(s=>`<div class="box it"><b>${esc(s.name)}</b><small>${kart(recs(s).length)}, w koszu od ${today(s.del)}</small>
   ${btn("Przywróć","undo",()=>{if(setState(s)){redo();toast("Lista przywrócona.")}},"p",`aria-label="Przywróć listę ${esc(s.name)}"`)}${btn("Usuń z kosza","x",async()=>{if(!await dialog(`Usunąć „${esc(s.name)}” z kosza?`,"<p>Nie będzie można jej przywrócić w aplikacji. Jej wyniki zostaną tylko w pliku Excel, w arkuszu „Usunięte listy”.</p>",[["Nie, zostaw w koszu","back",0,"p"],["Tak, usuń z kosza","x",1,"del"]]))return;if(setState(s,s.del,Date.now()))redo()},"",`aria-label="Usuń z kosza listę ${esc(s.name)}"`)}</div>`).join("")||"<p><b>Kosz jest pusty.</b></p>"}</div>`};
-const RH=["Nr","Test","Wersja","Zamknięte","Otwarte","Punkty","Maks.","Procent","Ocena","Błędne odpowiedzi"],RW=[6,6,8,11,9,8,7,9,7,28];
-const resRow=([r,e])=>[r.number,r.p.num,"AB"[r.p.ver],e.c,e.o,e.pts,e.max,Math.round(e.pct*10)/10,e.grade,e.wrong.join(" ")];
+const RH=["Nr","Test","Wersja","Zamknięte","Otwarte","Punkty","Maks.","Procent","Ocena","Błędne odpowiedzi"],RW=[6,18,8,11,9,8,7,9,7,28];
+const resRow=([r,e])=>[r.number,testCell(r.p),"AB"[r.p.ver],e.c,e.o,e.pts,e.max,Math.round(e.pct*10)/10,e.grade,e.wrong.join(" ")];
 /* nazwa arkusza w Excelu: do 31 znaków, bez []:*?/\, niepowtarzalna */
 function sheetName(n,used){const base=n.replace(/[\[\]:*?\/\\\u0000-\u001f]/g," ").trim()||"Lista";
   for(let k=1;;k++){const end=k>1?` (${k})`:"",c=[...base];while(c.join("").length>31-end.length)c.pop();const t=(c.join("").replace(/^'+|'+$/g,"").trim()||"Lista")+end;
@@ -611,8 +633,8 @@ function stats(s){const R=recs(s).map(r=>[r,score(r)]),n=R.length||1,miss=new Ma
 const p1=x=>pl(Math.round(x*10)/10);
 SC.session=a=>{const s=openList(a.id);if(!s)return gone();const S=stats(s),fn=s.name.normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/ł/g,"l").replace(/Ł/g,"L").replace(/[^\w-]+/g,"-").replace(/^-|-$/g,"")||"lista";
   const del=async()=>{if(!await dialog(`Przenieść listę „${esc(s.name)}” do kosza?`,`<p>${kart(S.R.length)}. Listę przywrócisz z kosza w każdej chwili (ekran „Wyniki”). W pliku Excel nadal będzie.</p>`,[["Nie, zostaw listę","back",0],["Tak, do kosza","bin",1,"del"]])||!setState(s,Date.now()))return;back();toast("Lista jest w koszu.","Cofnij",()=>{setState(s);redo()},6)};
-  const csv=()=>save(`wyniki-${fn}.csv`,new Blob(["\ufeff"+[["Nr","Test","Wersja","Zamknięte","Otwarte","Punkty","Maks.","Procent","Ocena","Błędne odpowiedzi"],...S.R.map(([r,e])=>[r.number,r.p.num,"AB"[r.p.ver],e.c,pl(e.o),pl(e.pts),e.max,p1(e.pct),e.grade,e.wrong.join(" ")])].map(r=>r.join(";")).join("\r\n")+"\r\n"],{type:"text/csv;charset=utf-8"}));
-  const pdf=()=>save(`wyniki-${fn}.pdf`,toPDF(tablePens([...s.name].map(c=>badChar(c)?" ":c).join(""),`${today(s.t)}. Prace: ${S.R.length}. Średni wynik: ${p1(S.pct)}%. Średnia ocen: ${p1(S.gr)}.`,[{t:"Nr",x:16,b:1},{t:"Test",x:38},{t:"Wersja",x:60},{t:"Punkty",x:88},{t:"Procent",x:122},{t:"Ocena",x:158,b:1}],S.R.map(([r,e])=>[r.number,r.p.num,"AB"[r.p.ver],`${pl(e.pts)}/${e.max}`,p1(e.pct)+"%",e.grade]),S.hard.length?["Najtrudniejsze zadania (liczba błędów):",...S.hard.map(h=>`${h.n}×  ${h.q.q}  (${h.q.correct})`)]:[]),s.name));
+  const csv=()=>save(`wyniki-${fn}.csv`,new Blob(["\ufeff"+[["Nr","Test","Wersja","Zamknięte","Otwarte","Punkty","Maks.","Procent","Ocena","Błędne odpowiedzi"],...S.R.map(([r,e])=>[r.number,testCell(r.p),"AB"[r.p.ver],e.c,pl(e.o),pl(e.pts),e.max,p1(e.pct),e.grade,e.wrong.join(" ")])].map(r=>r.join(";")).join("\r\n")+"\r\n"],{type:"text/csv;charset=utf-8"}));
+  const pdf=()=>save(`wyniki-${fn}.pdf`,toPDF(tablePens([...s.name].map(c=>badChar(c)?" ":c).join(""),`${today(s.t)}. Prace: ${S.R.length}. Średni wynik: ${p1(S.pct)}%. Średnia ocen: ${p1(S.gr)}.`,[{t:"Nr",x:16,b:1},{t:"Test",x:38},{t:"Wersja",x:78},{t:"Punkty",x:102},{t:"Procent",x:134},{t:"Ocena",x:165,b:1}],S.R.map(([r,e])=>[r.number,String(testCell(r.p)),"AB"[r.p.ver],`${pl(e.pts)}/${e.max}`,p1(e.pct)+"%",e.grade]),S.hard.length?["Najtrudniejsze zadania (liczba błędów):",...S.hard.map(h=>`${h.n}×  ${h.q.q}  (${h.q.correct})`)]:[]),s.name));
   return`${bar(esc(s.name),null,"Listy")}<div class="bd" style="gap:10px">${waiting(s).length?`<p class="warn"><b>Do sprawdzenia: ${waiting(s).length}.</b> Tych kartek nie ma jeszcze w wynikach ani w plikach.</p>${btn("Sprawdź odłożone kartki","eye",()=>checkNext(s),"p")}`:""}${S.R.length?`<p>Prace: <b>${S.R.length}</b>. Średni wynik: <b>${p1(S.pct)}%</b>. Średnia ocen: <b>${p1(S.gr)}</b>.</p><small>Dotknij wiersza, żeby zobaczyć, poprawić albo usunąć wynik.</small>
   <table><thead><tr><th>Nr</th><th>Punkty</th><th>Procent</th><th>Ocena</th></tr></thead><tbody>${S.R.map(([r,e])=>`<tr${act(()=>go("result",{sid:s.id,n:r.number}))}><td><button class="lk" aria-label="Uczeń nr ${r.number}">${r.number}</button></td><td>${pl(e.pts)}/${e.max}</td><td>${p1(e.pct)}%</td><td>${e.grade}</td></tr>`).join("")}</tbody></table>
   ${S.hard.length?`<details class="box"><summary style="min-height:44px;font-weight:700">Najtrudniejsze zadania</summary>${S.hard.map(h=>`<div><b>${h.n}×</b> ${esc(h.q.q)} → <b>${esc(h.q.correct)}</b></div>`).join("")}</details>`:""}`:"<p>Lista jest jeszcze pusta.</p>"}
@@ -628,7 +650,7 @@ SC.settings=()=>{const S=D.set,G=S.grades,ch=(i,d)=>{const lo=i?G[i-1]+1:1,hi=i<
   <label class="f"><span>Głośność: <span id="vt">${S.vol}</span>%</span><input type="range" min="10" max="100" step="10" value="${S.vol}"${inp((v)=>{S.vol=+v;$("vt").textContent=v;saveSet();clearTimeout(deb);deb=setTimeout(()=>playTone(S.tone,S.vol),200)})}></label>`:""}
   <h2 style="margin-top:10px">Wibracja</h2>${opt("ck",S.vib,S.vib?"Wibracja włączona":"Wibracja wyłączona","","",tg("vib"))}
   ${S.vib?vk.map(k=>opt("rd",S.vibp===k,VIBS[k][0],"",I("play"),()=>{S.vibp=k;saveSet();redo();if(!buzz(k))toast("To urządzenie nie obsługuje wibracji.")})).join(""):""}
-  <h2 style="margin-top:10px">Losowanie zadań</h2><label class="f">Ziarno losowania<input type="text" id="seed" maxlength="40" autocomplete="off" autocapitalize="none" spellcheck="false" value="${esc(S.seed)}"${inp(v=>{S.seed=v;saveSet()})}></label><small>Dowolna liczba lub słowo. Ziarno ustala, w jakiej kolejności zadania trafiają do kartkówek. Puste pole: za każdym razem losowo. Wydrukowane kartki i zapisane kartkówki się nie zmieniają.</small>
+  <h2 style="margin-top:10px">Losowanie zadań</h2><label class="f">Ziarno losowania<input type="text" id="seed" maxlength="40" autocomplete="off" autocapitalize="none" spellcheck="false" value="${esc(S.seed)}"${inp(v=>{S.seed=v;saveSet()})}></label><small>Dowolna liczba lub słowo. Ziarno ustala, w jakiej kolejności zadania trafiają do kartkówek. Puste pole: za każdym razem losowo. Na drugim urządzeniu to samo ziarno powtórzy kartkówki tylko przy takiej samej ich historii; gotową kartkówkę przenieś kopią zapasową. Wydrukowane kartki i zapisane kartkówki się nie zmieniają.</small>
   <h2 style="margin-top:10px">Kopia zapasowa</h2><p>Jeden plik ze wszystkim: własne zadania, zestawy, kartkówki, wyniki i ustawienia. Służy też do przeniesienia danych między komputerem a telefonem.</p>${btn("Zapisz kopię do pliku","dl",exportAll)}${btn("Wczytaj kopię z pliku","up",importAll)}
   <p class="mu">Wersja aplikacji: ${BUILD}${PWA?navigator.serviceWorker&&navigator.serviceWorker.controller?", działa bez internetu":"":", plik do otwierania z dysku"}</p>
   <div class="stick">${btn("Gotowe","ok",back,"p")}</div></div>`};
@@ -639,7 +661,7 @@ function validBackup(o){
   const str=x=>typeof x==="string",sa=x=>Array.isArray(x)&&x.every(str),q=x=>ob(x)&&str(x.id)&&str(x.q)&&str(x.topic)&&["B1","B2"].includes(x.level)&&(x.open?sa(x.answers)&&OTYPES.includes(x.type):str(x.correct)&&sa(x.wrong)&&x.wrong.length===2);
   const pay=p=>{try{return same(decode(encode(p)).key,p.key)}catch(e){return false}},rec=r=>ob(r)&&r.number>=1&&r.number<=39&&pay(r.p)&&Array.isArray(r.answers)&&r.answers.length===r.p.n&&r.answers.every(Number.isInteger)&&Array.isArray(r.open)&&r.open.every(x=>x===null||[0,.5,1,1.5,2].includes(x));
   const safe=k=>/^[\w-]{1,60}$/.test(k),each=(m,f)=>Object.entries(m).every(([k,v])=>safe(k)&&f(v,k));
-  const head=h=>ob(h)&&str(h.h)&&str(h.e),Q=x=>{try{return ob(x)&&Number.isInteger(x.num)&&str(x.title)&&["B1","B2","mix"].includes(x.level)&&Array.isArray(x.heads)&&x.heads.every(head)&&x.closed.every(q)&&x.open.every(q)&&pay(payloadOf(x,0))&&pay(payloadOf(x,1))}catch(e){return false}};
+  const head=h=>ob(h)&&str(h.h)&&str(h.e),Q=x=>{try{return ob(x)&&Number.isInteger(x.num)&&str(x.title)&&["B1","B2","mix"].includes(x.level)&&Array.isArray(x.heads)&&x.heads.every(head)&&x.closed.every(q)&&x.open.every(q)&&(x.d===undefined||/^\d{4}-\d\d-\d\d$/.test(x.d)&&Number.isInteger(x.dn))&&(x.cls===undefined||str(x.cls))&&pay(payloadOf(x,0))&&pay(payloadOf(x,1))}catch(e){return false}};
   return each(d.own,(v,k)=>q(v)&&v.id===k)&&each(d.hid,ob)&&each(d.sets,(v,k)=>v.id===k&&str(v.name)&&sa(v.ids))&&each(d.quiz,(v,k)=>Q(v)&&v.id===k)&&each(d.ses,(v,k)=>v.id===k&&str(v.name)&&Number.isFinite(v.t)&&["del","gone"].every(f=>v[f]===undefined||Number.isFinite(v[f]))&&ob(v.res)&&each(v.res,(r,n)=>rec(r)&&r.number===+n)&&(!v.keys||each(v.keys,pay)));
 }
 async function importAll(){
