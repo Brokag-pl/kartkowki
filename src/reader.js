@@ -11,13 +11,19 @@ const BOTTOM=279.2;
 const CL=[];for(const n of[5,10,20])for(let a=1;a<=n;a++)for(let b=0;b<=n-a;b++){if(!b&&a<n)continue;CL.push([n,[a,b,n-a-b]])}
 const OL=[null];for(let p=0;p<=5;p++)for(let v=0;v<=5-p;v++)OL.push([p,v,5-p-v]);
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+/* dowolne liczby zadań (5–20 zamkniętych, 0–5 otwartych; otwarte zajmuje miejsce dwóch): układy spoza CL i OL.
+   Dostają fmt 2 i 3, a numer układu idzie w polach cl i ol. CL i OL zostają, bo wydrukowane karty muszą się czytać. */
+const CX=[];for(let k=0;k<=5;k++)for(const o of k?[].concat(...Array.from({length:k+1},(_,p)=>Array.from({length:k-p+1},(_,v)=>[p,v,k-p-v]))):[null])
+  for(let n=5;n<=20-2*k;n++)for(let a=1;a<=n;a++)for(let b=0;b<=n-a;b++){if(!b&&a<n)continue;CX.push([n,[a,b,n-a-b],o])}
+const CXI=new Map(CX.map((x,i)=>[JSON.stringify(x),i]));
 function layoutOf(c){
   const gs=c.g.filter(Boolean),os=c.o?[0,1,2].filter(t=>c.o[t]):[],hc=6.8,ho=t=>t===0&&c.ex?11:6.8;
+  const no=c.o?c.o[0]+c.o[1]+c.o[2]:0;
   let fixed=52.9+7+(gs.length-1)*.8+gs.length*hc;
   if(c.o)fixed+=1.4+7+(os.length-1)*.6+os.reduce((s,t)=>s+ho(t),0);
-  let rh=7.7,oh=17.2,sp=BOTTOM-fixed-c.n*rh-(c.o?5*oh:0);
+  let rh=7.7,oh=17.2,sp=BOTTOM-fixed-c.n*rh-no*oh;
   const take=(k,cur,max)=>{const d=Math.max(0,Math.min(max-cur,sp/k));sp-=d*k;return cur+d};
-  rh=take(c.n,rh,9);if(c.o)oh=take(5,oh,21);rh=take(c.n,rh,12);
+  rh=take(c.n,rh,9);if(no)oh=take(no,oh,21);rh=take(c.n,rh,12);
   let y=52.9;const L={rh,oh,band1:y,heads:[],rows:[],band2:null,oheads:[],orows:[]};y+=7;
   gs.forEach((k,i)=>{if(i)y+=.8;L.heads.push({y,h:hc});y+=hc;for(let j=0;j<k;j++){L.rows.push({y,c:y+rh/2+.1,first:!j});y+=rh}});
   if(c.o){y+=1.4;L.band2=y;y+=7;os.forEach((t,i)=>{if(i)y+=.6;L.oheads.push({y,h:ho(t),t});y+=ho(t);
@@ -32,7 +38,9 @@ function crc14(b){let c=0x2A5B;for(const x of b){const f=(c>>13&1)^x;c=c<<1&0x3F
 const F=[["fmt",2],["num",10],["ver",1],["cl",9],["ol",5],["ex",1],["k1",16],["k2",16],["uid",8]];
 function encode(p){
   const k=p.key.concat(Array(20-p.key.length).fill(0)),t=a=>a.reduce((s,x)=>s*3+x,0);
-  const v={fmt:FMT,num:p.num,ver:p.ver,cl:CL.findIndex(c=>c[0]===p.n&&same(c[1],p.g)),ol:OL.findIndex(o=>same(o,p.o||null)),ex:p.ex?1:0,k1:t(k.slice(0,10)),k2:t(k.slice(10)),uid:p.uid&255};
+  let fmt=FMT,cl=CL.findIndex(c=>c[0]===p.n&&same(c[1],p.g)),ol=OL.findIndex(o=>same(o,p.o||null));
+  if(cl<0||ol<0){const i=CXI.get(JSON.stringify([p.n,p.g,p.o||null]));if(i!==undefined){fmt=2+(i>>14);cl=i>>5&511;ol=i&31}}
+  const v={fmt,num:p.num,ver:p.ver,cl,ol,ex:p.ex?1:0,k1:t(k.slice(0,10)),k2:t(k.slice(10)),uid:p.uid&255};
   if(v.cl<0||v.ol<0||p.num<1||p.num>1023)throw Error("Nieprawidłowy układ karty");
   const b=[];for(const[n,w]of F)for(let i=w-1;i>=0;i--)b.push(v[n]>>i&1);
   const c=crc14(b);for(let i=13;i>=0;i--)b.push(c>>i&1);return b;
@@ -40,10 +48,11 @@ function encode(p){
 function decode(b){
   const d=b.slice(0,NB-14);let c=0;for(let i=NB-14;i<NB;i++)c=c*2+b[i];if(crc14(d)!==c)return null;
   const v={};let i=0;for(const[n,w]of F){v[n]=0;for(let j=0;j<w;j++)v[n]=v[n]*2+d[i++]}
-  if(v.fmt!==FMT||!CL[v.cl]||v.ol>=OL.length||!v.num||v.k1>=59049||v.k2>=59049)return null;
-  const t=x=>{const a=[];for(let j=0;j<10;j++){a.unshift(x%3);x=Math.floor(x/3)}return a},[n,g]=CL[v.cl],k=t(v.k1).concat(t(v.k2));
+  const x=v.fmt===FMT?CL[v.cl]&&v.ol<OL.length&&[...CL[v.cl],OL[v.ol]]:v.fmt>FMT&&CX[(v.fmt-2)*16384+v.cl*32+v.ol];
+  if(!x||!v.num||v.k1>=59049||v.k2>=59049)return null;
+  const t=x=>{const a=[];for(let j=0;j<10;j++){a.unshift(x%3);x=Math.floor(x/3)}return a},[n,g,o]=x,k=t(v.k1).concat(t(v.k2));
   if(k.slice(n).some(Boolean))return null;
-  return{num:v.num,ver:v.ver,n,g,o:OL[v.ol],ex:!!v.ex,key:k.slice(0,n),uid:v.uid};
+  return{num:v.num,ver:v.ver,n,g,o,ex:!!v.ex,key:k.slice(0,n),uid:v.uid};
 }
 /* boki zgodnie z ruchem wskazówek zegara: [x0,y0,dx,dy], oś normalna na zewnątrz */
 const M0=20.2,M1=189.8,N0=20.2,N1=276.8,PX=(M1-M0)/(NB-1),PY=(N1-N0)/(NB-1);

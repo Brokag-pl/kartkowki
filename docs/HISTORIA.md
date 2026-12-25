@@ -86,3 +86,9 @@ skanowania doszedł przycisk „Aparat telefonu” (zwykły aparat, pełna jako�
 nazywa się „Z galerii”. „Pomoc” pokazuje rozmiar i czas ostatniego zdjęcia. Koszt: ślad
 widoczny tylko na ostrym zdjęciu nie zmieni już wyniku kartki, którą podgląd uznał za czystą.
 Nie sprawdzono na prawdziwym telefonie.
+
+## 17. Dowolna liczba zadań
+Zamiast pięciu gotowych układów nauczyciel ustawia sam liczbę zadań zamkniętych (5–20)
+i otwartych (0–5) przyciskami −/+. Jedno otwarte zajmuje miejsce dwóch zamkniętych, więc przy
+5 otwartych mieści się 10 zamkniętych. Kartki wydrukowane wcześniej czytają się jak dotąd; nowe
+układy przeczyta tylko ta lub nowsza wersja aplikacji.
