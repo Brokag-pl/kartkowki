@@ -87,7 +87,16 @@ nazywa się „Z galerii”. „Pomoc” pokazuje rozmiar i czas ostatniego zdj�
 widoczny tylko na ostrym zdjęciu nie zmieni już wyniku kartki, którą podgląd uznał za czystą.
 Nie sprawdzono na prawdziwym telefonie.
 
-## 17. Mniej klikania przy sprawdzaniu
+## 17. Wybrzuszone kartki i plamy poza kółkiem
+Przy kartce wybrzuszonej w środku kółka w górnych wierszach potrafiły leżeć o 2–3 jednostki
+od miejsca wyliczonego z ramki, a wynik zależał od rozmiaru zdjęcia. Czytnik szuka teraz
+wszystkich wydrukowanych okręgów i dopasowuje do nich gładką poprawkę dla całej kartki.
+Jedyne, pełne i czarne zamalowanie, które wystaje poza kółko, jest przyjmowane, o ile nic
+nie wystaje w lewo (tam widać skreślenia i krzyżyki). Na 6000 symulowanych zdjęć: kartki bez
+żadnego pytania 974 zamiast 654, cichych błędów 0. W celowanym teście 1 na około 2500 krótkich
+skreśleń, ledwo wystające poza kółko z lewej, przeszło bez pytania (poprzednia wersja: 0).
+
+## 18. Mniej klikania przy sprawdzaniu
 Zgłoszenie: za dużo zostaje dla nauczyciela. Na prawdziwych zdjęciach wątpliwych zadań było
 mało; klikanie brało się z przebiegu. Teraz po zapisanej kartce aparat działa dalej (wynik
 widać nad podglądem, stamtąd można go poprawić lub cofnąć), a kartka z pewnie odczytanymi

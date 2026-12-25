@@ -435,7 +435,8 @@ async function loop(my){
     if(!v.videoWidth||dlgDone){await new Promise(r=>setTimeout(r,150));continue}
     const long=[1280,1600,1280,1920][sizeI++%4],k=Math.min(1,long/Math.max(v.videoWidth,v.videoHeight)),w=Math.round(v.videoWidth*k),h=Math.round(v.videoHeight*k);
     let r;try{r=await decodeSrc(v,w,h,cur.a.f)}catch(e){r={ok:false}}
-    if(!alive())return;STATS.n++;STATS.ms.push(r.ms||0);STATS.rt.push(performance.now()-t0);if(STATS.ms.length>300){STATS.ms.shift();STATS.rt.shift()}
+    if(!alive()){if(!stream&&!camOn&&wk&&!wres.size){wk.terminate();wk=null}return} // wyjście w trakcie czytania klatki: worker też się zamyka
+    STATS.n++;STATS.ms.push(r.ms||0);STATS.rt.push(performance.now()-t0);if(STATS.ms.length>300){STATS.ms.shift();STATS.rt.shift()}
     overlay(r,w,h);
     if(r.ok){gone0=0;
       if(r.two){hist=[];hint("Widzę dwie kartki","Zostaw w kadrze tylko jedną.")}
