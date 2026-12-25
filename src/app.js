@@ -114,6 +114,7 @@ function topicTree(qs){const m=new Map();for(const q of qs){if(!m.has(q.topic))m
 function resolveTopic(t,s,def){
   const ft=flat(t),fs=flat(s),qs=[...allQ().values()],T=[...new Set(qs.map(q=>q.topic))];
   let tp=!t?def.topic:T.find(x=>flat(x)===ft||flat(tName(x))===ft),sb=t?"":def.sub||"";
+  if(!t&&s){const own=qs.filter(q=>q.sub&&!unitOf(q.topic)&&(flat(q.sub)===fs||flat(sName(q.sub))===fs));if(own.length&&!own.some(q=>q.topic===tp))tp=own[0].topic}
   if(t&&!tp){const h=qs.find(q=>q.sub&&(flat(q.sub)===ft||flat(sName(q.sub))===ft));if(h){tp=h.topic;sb=h.sub}else tp=t}
   if(s){const h=qs.find(q=>q.topic===tp&&q.sub&&(flat(q.sub)===fs||flat(sName(q.sub))===fs));sb=h?h.sub:s}
   return[tp,sb];
@@ -335,7 +336,7 @@ SC.setedit=a=>{if(!ST||ST.k!==a.id){const s=D.sets[a.id];ST={k:a.id,name:s?s.nam
 /* import */
 let IM=null;
 SC.import=()=>{if(!IM)IM={text:"",topic:"present and past tenses",level:"B1",res:null,rows:null,name:""};const m=IM,T=topicTree([...allQ().values()]);
-  const run=rows=>{m.rows=rows;m.res=rowsToQuestions(rows,{topic:m.topic,sub:"",level:m.level},resolveTopic,live().map(keyOf));if(!m.res.length)info("Nie ma tu żadnych zadań","Skopiuj w Excelu wiersze z pytaniami i spróbuj ponownie.");redo();if(m.res.length)requestAnimationFrame(()=>{const e=$("imres");if(e)e.scrollIntoView()})};
+  const run=rows=>{m.rows=rows;m.res=rowsToQuestions(rows,{topic:m.topic,sub:"",level:m.level},resolveTopic,live().map(keyOf));if(!m.res.length)info("Nie ma tu żadnych zadań",m.name?"W pliku nie ma wpisanych zadań. Wpisz je w arkuszu „Zadania”, zapisz plik i otwórz go jeszcze raz.":"Skopiuj w Excelu wiersze z pytaniami i spróbuj ponownie.");redo();if(m.res.length)requestAnimationFrame(()=>{const e=$("imres");if(e)e.scrollIntoView()})};
   const file=async()=>{const f=await pick(".xlsx,.csv,.txt,.tsv,text/csv");if(!f)return;try{m.name=f.name;const b=await f.arrayBuffer(),h=new Uint8Array(b.slice(0,2));run(h[0]===0x50&&h[1]===0x4B||/\.xlsx?$/i.test(f.name)?await readXlsx(b):parseSep(await decodeText(b)))}catch(e){info("Nie udało się otworzyć pliku",esc(e.message))}};
   let R="";if(m.res){const ok=m.res.filter(r=>!r.err.length&&!r.dup),dup=m.res.filter(r=>r.dup),bad=m.res.filter(r=>r.err.length);
     R=`<div id="imres"><h2>Podgląd${m.name?": "+esc(m.name):""}</h2></div><div class="box"><div class="okt">Gotowe do dodania: ${ok.length}</div><div>Powtórzone, będą pominięte: ${dup.length}</div><div class="${bad.length?"err":""}">Z błędami, będą pominięte: ${bad.length}</div></div>
@@ -343,11 +344,14 @@ SC.import=()=>{if(!IM)IM={text:"",topic:"present and past tenses",level:"B1",res
     ${ok.slice(0,20).map(r=>`<div class="q"><b>Wiersz ${r.row}</b>, ${r.q.open?"otwarte":"zamknięte"}<br>${qBody(r.q)}</div>`).join("")}${ok.length>20?`<p>…i jeszcze ${ok.length-20}.</p>`:""}
     ${dup.slice(0,20).map(r=>`<div class="q mu">Wiersz ${r.row}: powtórzone. ${esc(r.q.q)}</div>`).join("")}
     <div class="stick">${btn(`Dodaj ${zad(ok.length)}`,"ok",()=>{const t=Date.now();ok.forEach(({q})=>{q.id="wl-"+uidS()+Math.floor(Math.random()*1e4);q.family=q.id;D.own[q.id]={...q,t}});QC=null;if(!put("own",D.own)){ok.forEach(({q})=>delete D.own[q.id]);return}IM=null;back();toast(`Dodano ${zad(ok.length)}.`)},"p",ok.length?"":"disabled")}</div>`}
-  return`${bar("Zadania z Excela")}<div class="bd"><h2>1. Skopiuj i wklej</h2><p>W Excelu zaznacz wiersze, skopiuj i wklej tutaj. Kolumny: pytanie, poprawna, błędna 1, błędna 2, dział, poziom, wskazówka, źródło. Bez błędnych odpowiedzi powstanie zadanie otwarte.</p>
+  return`${bar("Zadania z Excela")}<div class="bd"><h2>1. Wypełnij plik Excel</h2><p>Pobierz wzór. Ma instrukcję i arkusz „Zadania”, w którym wpisuje się zadania.</p>${btn("Pobierz wzór pliku Excel","dl",()=>save("wzor-pytan.xlsx",makeBook(templateSheets(templateTree()))))}
+  <h2>2. Otwórz wypełniony plik</h2>${btn("Otwórz plik .xlsx lub .csv","up",file)}
+  <h2>Albo skopiuj i wklej</h2><p>W Excelu zaznacz wiersze, skopiuj i wklej tutaj. Kolumny: pytanie, poprawna, błędna 1, błędna 2, dział, poddział, poziom, wskazówka, źródło. Bez błędnych odpowiedzi powstanie zadanie otwarte.</p>
   <textarea aria-label="Miejsce na wklejone komórki" placeholder="Tu wklej komórki"${inp(v=>m.text=v)}>${esc(m.text)}</textarea>
   <div class="two"><div style="flex:2 1 12rem">${sel("Dział, gdy kolumna jest pusta",m.topic,T.map(([t])=>[t,tName(t)]),v=>{m.topic=v;if(m.rows)run(m.rows)})}</div><div style="flex:1 1 7rem">${sel("Poziom",m.level,[["B1","B1"],["B2","B2"]],v=>{m.level=v;if(m.rows)run(m.rows)})}</div></div>
-  ${btn("Sprawdź wklejone","eye",()=>{m.name="";if(!m.text.trim())return info("Pole jest puste","Najpierw wklej komórki z Excela.");run(parseSep(m.text,m.text.includes("\t")?"\t":""))})}
-  <h2>2. Albo wybierz plik</h2>${btn("Otwórz plik .xlsx lub .csv","up",file)}${btn("Pobierz wzór pliku Excel","dl",()=>save("wzor-pytan.xlsx",makeXlsx(TEMPLATE,[52,34,18,18,34,9,34,24,24])))}${R}</div>`};
+  ${btn("Sprawdź wklejone","eye",()=>{m.name="";if(!m.text.trim())return info("Pole jest puste","Najpierw wklej komórki z Excela.");run(parseSep(m.text,m.text.includes("\t")?"\t":""))})}${R}</div>`};
+/* działy gramatyczne z bazy (bez unitów maturalnych) do list wyboru we wzorze */
+const templateTree=()=>topicTree(live().filter(q=>!unitOf(q.topic))).map(([t,m])=>[tName(t),[...m.keys()].filter(Boolean).map(sName).sort((a,b)=>a.localeCompare(b,"pl"))]);
 
 /* ================= skanowanie ================= */
 let sid="",pend=null,lastSig="",saved=null; // saved: ostatnia kartka z aparatu, pokazywana nad podglądem

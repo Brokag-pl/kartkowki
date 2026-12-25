@@ -19,6 +19,12 @@ i zamaluj właściwe. Gdy X nie jest wyraźny, aplikacja zapyta nauczyciela.
 „Ustawienia” → „Ziarno losowania”: dowolna liczba lub słowo, które ustala kolejność losowania zadań
 do kartkówek na tym urządzeniu. Puste pole oznacza zwykłe losowanie.
 
+## Własne zadania z Excela
+„Baza zadań i import z Excela” → „Dodaj wiele z Excela” → „Pobierz wzór pliku Excel”. Plik ma
+arkusz z instrukcją, arkusz „Zadania” do wypełnienia (z listami wyboru działu, poddziału i poziomu),
+przykłady i spis działów. Po wypełnieniu otwiera się go na tym samym ekranie. Aplikacja wczytuje
+arkusz „Zadania”; pliki według starego wzoru też się wczytują.
+
 ## Listy wyników
 Czysta kartka zapisuje się sama i aparat od razu czeka na następną. Kartka z wątpliwym
 zaznaczeniem, ale pewnym numerem, czeka na koniec („Zakończ i sprawdź”); w wynikach i plikach
