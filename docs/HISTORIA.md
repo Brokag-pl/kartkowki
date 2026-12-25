@@ -69,3 +69,13 @@ w wierszu zamalowanie jest przyjmowane. W pozostałych wątpliwych miejscach apl
 odpowiedź, którą trzeba zatwierdzić. Na 7 prawdziwych kartkach: rano 51 miejsc do sprawdzenia,
 potem 10, teraz 6. Pierwsze wersje nowej reguły przepuszczały skreślenia na poruszonych
 zdjęciach, więc zaostrzano ją trzykrotnie. Ostrego zdjęcia nie sprawdzono na prawdziwym telefonie.
+
+## 15. Szybsze skanowanie na żywo
+Zgłoszenie z telefonu: zdjęcia robią się za wolno i wyglądają gorzej niż z aparatu. Pełne
+zdjęcie z matrycy aplikacja robi teraz tylko wtedy, gdy podgląd ma coś do sprawdzenia; czysta
+kartka zapisuje się od razu. Zdjęcie ma podany rozmiar (około 12 MP, wcześniej wybierał go sam
+Chrome), czeka się na nie krócej, a drugie próbuje tylko po nieudanym pierwszym. Na ekranie
+skanowania doszedł przycisk „Aparat telefonu” (zwykły aparat, pełna jakość), a „Ze zdjęcia”
+nazywa się „Z galerii”. „Pomoc” pokazuje rozmiar i czas ostatniego zdjęcia. Koszt: ślad
+widoczny tylko na ostrym zdjęciu nie zmieni już wyniku kartki, którą podgląd uznał za czystą.
+Nie sprawdzono na prawdziwym telefonie.
