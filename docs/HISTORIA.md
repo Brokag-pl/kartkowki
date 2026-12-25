@@ -95,3 +95,9 @@ Jedyne, pełne i czarne zamalowanie, które wystaje poza kółko, jest przyjmowa
 nie wystaje w lewo (tam widać skreślenia i krzyżyki). Na 6000 symulowanych zdjęć: kartki bez
 żadnego pytania 974 zamiast 654, cichych błędów 0. W celowanym teście 1 na około 2500 krótkich
 skreśleń, ledwo wystające poza kółko z lewej, przeszło bez pytania (poprzednia wersja: 0).
+
+## 17. Ziarno losowania
+W ustawieniach jest pole „Ziarno losowania”. Przy tym samym ziarnie, numerze testu, wyborze
+zadań i historii kartkówek aplikacja układa tę samą kartkówkę (te same zadania i kolejność
+w wersjach A i B), a inne ziarno daje inną. Puste pole losuje jak dawniej. Klucz odpowiedzi
+jest zakodowany na kartce, więc zmiana ziarna nie wpływa na ocenianie. Test: `test/test_seed.py`.
