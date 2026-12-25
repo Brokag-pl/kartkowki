@@ -122,3 +122,10 @@ Nie sprawdzono na prawdziwym telefonie.
 Zgłoszenie z telefonu: na ekranie „Gdzie zapisać wyniki?” nie dało się zaznaczyć „Nowa lista”,
 gdy istniała ostatnio używana lista, bo ekran od razu zaznaczał ją z powrotem. Błąd był od
 pierwszej wersji. Teraz wybór zostaje. Sprawdzone w `test/test_trash.py`.
+
+## 21. Lepszy wzór Excela do importu
+Zgłoszenie: poddział powinien stać obok działu, a plik potrzebuje instrukcji i miejsca na dane.
+„Pobierz wzór” daje teraz cztery arkusze: „Instrukcja”, pusty „Zadania” (listy wyboru działu,
+poddziału zależnego od działu i poziomu), „Przykłady” i „Działy”. Aplikacja wczytuje arkusz
+„Zadania”, a gdy go nie ma, pierwszy. Pliki i wklejane komórki w starej kolejności kolumn
+nadal działają. Sprawdzone w testach i przez zapis w LibreOffice; w prawdziwym Excelu jeszcze nie.
