@@ -178,6 +178,30 @@ function warpBy(S,R){
   return(x,y)=>{const T=R[0].D[u(x,M0,M1)],B=R[2].D[NB-1-u(x,M0,M1)],r=R[1].D[u(y,N0,N1)],l=R[3].D[NB-1-u(y,N0,N1)],s=(x-9.9)/190.2,t=(y-9.9)/277.2;
     return[x+l[0]*(1-s)+r[0]*s+T[0]*(1-t)+B[0]*t,y+l[1]*(1-s)+r[1]*s+T[1]*(1-t)+B[1]*t]};
 }
+/* Papier bywa wybrzuszony w środku, czego ramka nie widzi. Dlatego szukamy wszystkich wydrukowanych okręgów (±3,2 jednostki)
+   i dopasowujemy do nich gładką poprawkę dla całej kartki. Okręgi zamazane albo pomylone z tekstem odpadają jako odstające. */
+function fitRings(S,W,pts){
+  const found=[];
+  for(const[x,y]of pts){const[cx,cy]=W(x,y);let b=-1e9,bx=0,by=0,raw=0;
+    const at=(dx,dy,step)=>{let v=0;for(let k=0;k<20;k+=step)v+=S(cx+dx+3.5*COS[k],cy+dy+3.5*SIN[k])-S(cx+dx+2.6*COS[k],cy+dy+2.6*SIN[k]);v*=step/20;const t=v-2*Math.hypot(dx,dy);if(t>b){b=t;bx=dx;by=dy;raw=v}};
+    for(let i=-8;i<=8;i++)for(let j=-8;j<=8;j++)at(i*.4,j*.4,2);
+    const ax=bx,ay=by;b=-1e9;for(let i=-2;i<=2;i++)for(let j=-2;j<=2;j++)at(ax+i*.15,ay+j*.15,1);
+    found.push({x,y,dx:bx,dy:by,v:raw})}
+  const med=found.map(f=>f.v).sort((p,q)=>p-q)[found.length>>1],F=found.filter(f=>f.v>Math.max(15,.6*med)&&Math.abs(f.dx)<3.3&&Math.abs(f.dy)<3.3);
+  if(F.length<14)return W;
+  const basis=(x,y)=>{const u=(x-145)/50,v=(y-160)/120;return[1,u,v,u*u,u*v,v*v,v*v*v,u*v*v]},n=8,ridge=[0,.05,.05,1,.5,.3,.5,1];
+  F.forEach(f=>{f.b=basis(f.x,f.y);f.w=1});let cx=null,cy=null;
+  for(let it=0;it<6;it++){
+    const M=Array.from({length:n},()=>new Array(n+2).fill(0));
+    for(const f of F)for(let i=0;i<n;i++){const a=f.w*f.b[i];for(let j=0;j<n;j++)M[i][j]+=a*f.b[j];M[i][n]+=a*f.dx;M[i][n+1]+=a*f.dy}
+    for(let i=0;i<n;i++)M[i][i]+=ridge[i]+1e-6;
+    for(let c=0;c<n;c++)for(let r=0;r<n;r++)if(r!==c){const q=M[r][c]/M[c][c];for(let k=c;k<n+2;k++)M[r][k]-=q*M[c][k]}
+    cx=M.map((r,i)=>r[n]/r[i]);cy=M.map((r,i)=>r[n+1]/r[i]);
+    const lim=[3,2,1.4,1,.8,.8][it];for(const f of F){const e=Math.hypot(f.dx-f.b.reduce((a,b,i)=>a+b*cx[i],0),f.dy-f.b.reduce((a,b,i)=>a+b*cy[i],0))/lim;f.w=e<1?(1-e*e)**2:0}
+  }
+  if(F.filter(f=>f.w>.3).length<Math.max(12,.6*F.length))return W;   // okręgi się nie zgadzają: zostaje sama ramka
+  return(x,y)=>{const b=basis(x,y),[a,c]=W(x,y);let dx=0,dy=0;for(let i=0;i<n;i++){dx+=b[i]*cx[i];dy+=b[i]*cy[i]}return[a+dx,c+dy]};
+}
 /* Zasada: czytnik nigdy nie zgaduje. Rząd dostaje stan:
    ok – dokładnie jedno wyraźnie zamalowane kółko, reszta czysta; blank – wszystkie czyste;
    multi – więcej niż jedno; faint – krzyżyk, blady ślad, wymazane, częściowo zamalowane;
@@ -204,7 +228,9 @@ function bubbles(S,W,y,xs,black,quest){
     let gap=0;if(arms>=3)for(const g of[80,90,100,260,270,280]){const t=g*Math.PI/180,c=Math.cos(t),q=Math.sin(t);if([4.1,4.6].every(rr=>paper-S(cx+rr*c,cy+rr*q)>.32*span))gap++}
     /* cokolwiek ciemnego daleko poza kółkiem (skreślenie, krzyżyk) w odróżnieniu od niedbałego zamalowania tuż przy obwodzie */
     let thin=false;if(quest===true&&d/n>=.7)for(const rr of[4.2,4.7,5.3])for(let g=42;g<=318&&!thin;g+=3){const t=g*Math.PI/180;if(paper-S(cx+rr*Math.cos(t),cy+rr*Math.sin(t))>LINE*span)thin=true}
-    ringMin=Math.min(ringMin,(paper-edge)/span);return{thin,q:d/n,m:(paper-m/n)/span,st,hz,cov:cov/16,arms,x:left===2&&arms>=3&&!gap}});
+    /* czy coś ciemnego wystaje z kółka w lewo: skreślenie i krzyżyk przechodzą przez lewą stronę, plama po zamalowaniu rzadko */
+    let tail=false;if(quest===true&&d/n>=.8)for(const rr of[3.8,4.2,4.6,5,5.6])for(let g=132;g<=228&&!tail;g+=3){const t=g*Math.PI/180;if(paper-S(cx+rr*Math.cos(t),cy+rr*Math.sin(t))>LINE*span)tail=true}
+    ringMin=Math.min(ringMin,(paper-edge)/span);return{tail,thin,q:d/n,m:(paper-m/n)/span,st,hz,cov:cov/16,arms,x:left===2&&arms>=3&&!gap}});
   // rozmyte zdjęcie: kreska jest blada, więc porównujemy lewą stronę zamalowanego kółka z pozostałymi w rzędzie
   if(quest===true){const h=f.map(a=>a.hz).sort((p,q)=>p-q)[1];f.forEach(a=>{if(a.q>=.55&&a.hz-h>SOFT)a.st+=2})}
   return{f,ringMin,off:bo};
@@ -224,6 +250,8 @@ function judge(row,ref,calm){
   const why=ringMin<.05?"lost":full.length>1?"multi":part.length?"faint":f.some(a=>a.st>=2)?"stray":full.length?"ok":"blank";
   /* jedyne zamalowanie w rzędzie, jasne i niedbałe (nie pełna czarna plama, pod którą mogłaby ginąć kreska): bez kresek daleko i bez lewego „ogona” */
   if(why==="stray"&&calm!==undefined&&one>=0&&full.length===1&&!part.length){const a=f[one];if(a.q>=.74&&a.q<.95&&a.m>=.5&&a.m<.75&&a.cov>=.9&&!a.thin&&!a.x&&a.st===2&&a.hz<SOFT)return{pick:one,why:"ok",doubt:false,off:row.off,f}}
+  /* jedyne zamalowanie w rzędzie, pełne i czarne, które wystaje poza kółko: liczy się, byle nic nie wychodziło w lewo (tam widać skreślenia i krzyżyki) */
+  if(why==="stray"&&calm!==undefined&&one>=0&&full.length===1&&!part.length){const a=f[one];if(a.q>=.8&&a.m>=.85&&a.cov>=.85&&!a.tail&&!a.x&&a.arms<2&&f.every((b,i)=>i===one||!b.arms&&!b.st))return{pick:one,why:"ok",doubt:false,off:row.off,f}}
   /* poprawka ucznia (instrukcja na karcie): skreślone dużym X nie liczy się, liczy się jedno czyste, pełne zamalowanie */
   if(calm&&why!=="ok"&&ringMin>=.05&&f.some(a=>a.x)){
     const rest=f.map((a,i)=>i).filter(i=>!f[i].x),marked=rest.filter(i=>f[i].q>=.06||f[i].m>.24),a=f[marked[0]];
@@ -236,7 +264,8 @@ function judge(row,ref,calm){
 function crop(S,W,x0,y0,w,h,k){const o=new Uint8ClampedArray(w*k*h*k);for(let j=0;j<h*k;j++)for(let i=0;i<w*k;i++){const[a,b]=W(x0+i/k,y0+j/k);o[j*w*k+i]=S(a,b)}return{w:w*k,h:h*k,d:o}}
 function readBubbles(S,R,p){
   R=trust(R,p);
-  const L=layoutOf(p),W=warpBy(S,R),black=[...R].sort((a,b)=>b.good-a.good)[0].blk,seq=(n,f)=>Array.from({length:n},(_,i)=>f(i));
+  const L=layoutOf(p),black=[...R].sort((a,b)=>b.good-a.good)[0].blk,seq=(n,f)=>Array.from({length:n},(_,i)=>f(i));
+  const rings=(y,n,f)=>seq(n,i=>[f(i),y]),W=fitRings(S,warpBy(S,R),[...rings(TENS_Y,4,digX),...rings(UNIT_Y,10,digX),...L.rows.flatMap(r=>rings(r.c,3,optX)),...L.orows.flatMap(r=>rings(r.by,5,ptX))]);
   const T=bubbles(S,W,TENS_Y,seq(4,digX),black,2),U=bubbles(S,W,UNIT_Y,seq(10,digX),black,2),A=L.rows.map(r=>bubbles(S,W,r.c,seq(3,optX),black,true));
   /* jak ciemno maluje ten uczeń: mediana pojedynczych, pełnych śladów; przy mniej niż czterech ostrożne założenie */
   const dark=[T,U,...A].flatMap(x=>{const i=loneMark(x.f);return i>=0&&x.f[i].q>=.55?[x.f[i].m]:[]}).sort((a,b)=>a-b),ref=dark.length<4?.85:dark[dark.length>>1];
