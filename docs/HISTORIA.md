@@ -86,3 +86,12 @@ skanowania doszedł przycisk „Aparat telefonu” (zwykły aparat, pełna jako�
 nazywa się „Z galerii”. „Pomoc” pokazuje rozmiar i czas ostatniego zdjęcia. Koszt: ślad
 widoczny tylko na ostrym zdjęciu nie zmieni już wyniku kartki, którą podgląd uznał za czystą.
 Nie sprawdzono na prawdziwym telefonie.
+
+## Wybrzuszone kartki i plamy poza kółkiem
+Przy kartce wybrzuszonej w środku kółka w górnych wierszach potrafiły leżeć o 2–3 jednostki
+od miejsca wyliczonego z ramki, a wynik zależał od rozmiaru zdjęcia. Czytnik szuka teraz
+wszystkich wydrukowanych okręgów i dopasowuje do nich gładką poprawkę dla całej kartki.
+Jedyne, pełne i czarne zamalowanie, które wystaje poza kółko, jest przyjmowane, o ile nic
+nie wystaje w lewo (tam widać skreślenia i krzyżyki). Na 6000 symulowanych zdjęć: kartki bez
+żadnego pytania 974 zamiast 654, cichych błędów 0. W celowanym teście 1 na około 2500 krótkich
+skreśleń, ledwo wystające poza kółko z lewej, przeszło bez pytania (poprzednia wersja: 0).
