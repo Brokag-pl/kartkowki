@@ -101,3 +101,9 @@ W ustawieniach jest pole „Ziarno losowania”. Przy tym samym ziarnie, numerze
 zadań i historii kartkówek aplikacja układa tę samą kartkówkę (te same zadania i kolejność
 w wersjach A i B), a inne ziarno daje inną. Puste pole losuje jak dawniej. Klucz odpowiedzi
 jest zakodowany na kartce, więc zmiana ziarna nie wpływa na ocenianie. Test: `test/test_seed.py`.
+
+## 18. Dowolna liczba zadań
+Zamiast pięciu gotowych układów nauczyciel ustawia sam liczbę zadań zamkniętych (5–20)
+i otwartych (0–5) przyciskami −/+. Jedno otwarte zajmuje miejsce dwóch zamkniętych, więc przy
+5 otwartych mieści się 10 zamkniętych. Kartki wydrukowane wcześniej czytają się jak dotąd; nowe
+układy przeczyta tylko ta lub nowsza wersja aplikacji.

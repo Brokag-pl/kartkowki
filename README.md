@@ -7,6 +7,9 @@ Baza pytań jest dostępna po podaniu hasła.
 Działy: gramatyka (B1/B2) oraz 14 unitów maturalnych na poziomie podstawowym i rozszerzonym
 (słownictwo, minidialogi, fragmenty zdań, transformacje i gramatyka do unitu).
 
+**Liczba zadań:** od 5 do 20 zamkniętych i do 5 otwartych (jedno otwarte zajmuje miejsce dwóch
+zamkniętych).
+
 **Pomyłka na kartce:** skreśl zamalowane kółko dużym X, tak żeby wystawał poza nie,
 i zamaluj właściwe. Gdy X nie jest wyraźny, aplikacja zapyta nauczyciela.
 
