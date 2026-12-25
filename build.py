@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Buduje dist/atlas.html (baza otwarta, tylko prywatnie) i dist/pwa/ (baza zaszyfrowana, można publikować) z src/ oraz bank/bank.json i bank/open.json (jeśli istnieje).
-Uruchom po każdej zmianie banku:  ATLAS_PASS="$(cat plik-z-haslem)" python3 build.py"""
+Uruchom po każdej zmianie banku:  ATLAS_PASS="$(cat plik-z-haslem)" python3 build.py
+Gdy zmienił się tylko kod:  ATLAS_KEEP=1 python3 build.py"""
 import base64,gzip,hashlib,io,json,os,sys
 from pathlib import Path
 from fontTools import subset
@@ -49,10 +50,15 @@ def locked():
     ct=AESGCM(hashlib.pbkdf2_hmac('sha256',p.encode(),salt,it,32)).encrypt(iv,gzip.compress(bankjs.encode(),9,mtime=0),None)
     return json.dumps({'enc':1,'it':it,'salt':e(salt),'iv':e(iv),'ct':e(ct)})
 
+def published():
+    """ATLAS_KEEP=1: baza się nie zmieniła, więc zaszyfrowaną zostawiamy tę z opublikowanego index.html (hasło niepotrzebne)."""
+    h=(R/'index.html').read_text('utf8');m='<script type="application/json" id="bank">';i=h.index(m)+len(m)
+    return h[i:h.index('</script>',i)]
+
 def page(pwa):
     head='<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">' if pwa else '<link rel="icon" href="data:image/png;base64,'+base64.b64encode(icon('icon-64.png')).decode()+'">'
     h=rd('index.tpl.html')
-    for k,v in{'SELF':"'self'" if pwa else '','HEAD':head,'CSS':rd('app.css'),'FONT':json.dumps(font,ensure_ascii=False,separators=(',',':')).replace('<','\\u003c'),'PWA':'true' if pwa else 'false','READER':rd('reader.js'),'DRAW':rd('draw.js'),'DATA':rd('data.js'),'SOUND':rd('sound.js'),'APP':rd('app.js'),'TTFR':ttf['r'],'TTFB':ttf['b'],'LOGO':'icon-192.png' if pwa else datau('icon-192.png'),'BANK':locked() if pwa else bankjs}.items():
+    for k,v in{'SELF':"'self'" if pwa else '','HEAD':head,'CSS':rd('app.css'),'FONT':json.dumps(font,ensure_ascii=False,separators=(',',':')).replace('<','\\u003c'),'PWA':'true' if pwa else 'false','READER':rd('reader.js'),'DRAW':rd('draw.js'),'DATA':rd('data.js'),'SOUND':rd('sound.js'),'APP':rd('app.js'),'TTFR':ttf['r'],'TTFB':ttf['b'],'LOGO':'icon-192.png' if pwa else datau('icon-192.png'),'BANK':(published() if os.environ.get('ATLAS_KEEP') else locked()) if pwa else bankjs}.items():
         h=h.replace(f'__{k}__',v)
     return h
 P=page(True);ver=hashlib.sha256(P.encode()).hexdigest()[:10]
