@@ -14,6 +14,8 @@ Printed cards are marked by hand and read with a phone camera.
   `bank.enc` uses the original long passphrase; `build.py` takes the app password.
 - After a change: run `bank/src/build.py` if items changed (needs `BOOK_TXT`), then `build.py`,
   run the tests, `tools/vault.py pack`, and copy `dist/pwa/.` to the root.
+  If only app code changed, `ATLAS_KEEP=1 python3 build.py` reuses the published encrypted base
+  (no app password needed); skip `pack`.
 
 ## Rules
 - Write original sentences. Do not copy sentences from the book.

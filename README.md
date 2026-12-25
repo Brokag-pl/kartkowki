@@ -12,6 +12,12 @@ i zamaluj właściwe. Gdy X nie jest wyraźny, aplikacja zapyta nauczyciela.
 
 **Stan:** działa w testach symulowanych; przed pierwszą oceną sprawdź na wydruku.
 
+## Listy wyników
+Każda lista zapisuje się na urządzeniu od razu po zeskanowaniu kartki.
+„Wyniki” → „Wszystkie listy do Excela” daje jeden plik `.xlsx`: spis list, arkusz na każdą listę
+i arkusz „Usunięte listy”. „Usuń listę” przenosi ją do kosza, skąd można ją przywrócić.
+Usunięta także z kosza znika z aplikacji, ale zostaje w pliku Excel i w kopii zapasowej.
+
 ## Pierwsze uruchomienie
 1. Otwórz stronę w Chrome na telefonie i wpisz hasło do bazy.
 2. Z menu Chrome wybierz „Dodaj do ekranu głównego”.
