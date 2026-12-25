@@ -25,7 +25,7 @@ function closeDlg(v){const f=dlgDone;dlgDone=null;$("dlgs").innerHTML="";if(dlgF
 const info=(t,h="")=>dialog(t,h?`<p>${h}</p>`:"",[["Rozumiem","ok",1,"p"]]);
 document.addEventListener("keydown",e=>{if(!dlgDone)return;if(e.key==="Escape")closeDlg(null);if(e.key==="Tab"){const a=[...$("dlgs").querySelectorAll("button,input,select,textarea")],i=a.indexOf(document.activeElement);if(a.length&&(e.shiftKey?i<=0:i===a.length-1)){e.preventDefault();a[e.shiftKey?a.length-1:0].focus()}}});
 let toastT=0;
-function toast(t,label,f,sec=6){clearTimeout(toastT);$("toast").innerHTML=`<div><span>${t}</span>${label?`<button type="button" class="btn">${label}</button>`:""}</div>`;if(label)$("toast").querySelector("button").onclick=()=>{hideToast();f()};toastT=setTimeout(hideToast,sec*1000)}
+function toast(t,label,f,sec=2.5){clearTimeout(toastT);$("toast").onclick=hideToast;$("toast").innerHTML=`<div><span>${t}</span>${label?`<button type="button" class="btn">${label}</button>`:""}</div>`;if(label)$("toast").querySelector("button").onclick=()=>{hideToast();f()};toastT=setTimeout(hideToast,sec*1000)}
 function hideToast(){clearTimeout(toastT);$("toast").innerHTML=""}
 function alarm(t){$("alarm").textContent=t;$("alarm").hidden=!t}
 window.addEventListener("error",e=>{if(e.message&&!/ResizeObserver/.test(e.message))alarm("Wystąpił błąd aplikacji: "+e.message+". Zapisane wyniki są bezpieczne. Zamknij i otwórz aplikację ponownie.")});
@@ -138,7 +138,7 @@ function go(name,a={},rep){leave(name);cur={name,a};const d=(history.state&&hist
 function back(){if(history.state&&history.state.d>0)history.back();else go("home",{},true)}
 window.addEventListener("popstate",e=>{if(dlgDone)closeDlg(null);const s=e.state||{name:"home",a:{}};leave(s.name);cur={name:SC[s.name]?s.name:"home",a:s.a||{}};render(true)});
 function leave(next){if(cur.name==="camera"&&next!=="camera")pauseCam(["review","result"].includes(next));else if(!["camera","review","result"].includes(next))stopCam();
-  if(cur.name==="review"&&pend&&!["review","result","camera"].includes(next)){const p=pend;toast("Ostatnia karta nie została zapisana.","Wróć do niej",()=>{pend=p;go("review")},30)}}
+  if(cur.name==="review"&&pend&&!["review","result","camera"].includes(next)){const p=pend;toast("Ostatnia karta nie została zapisana.","Wróć do niej",()=>{pend=p;go("review")},6)}}
 function render(fresh){
   const ae=document.activeElement,ix=!fresh&&ae?[...$("app").querySelectorAll("button,input,select,textarea")].indexOf(ae):-1,y=scrollY;
   const nm=locked&&cur.name!=="help"?"lock":cur.name;acts=new Map();inDlg=false;const h=SC[nm](cur.a);if(h===undefined)return;$("app").className=cur.name==="camera"?"cam":"";$("app").innerHTML=h;
@@ -227,7 +227,7 @@ async function askText(title,val="",hint=""){let v=val;const r=await dialog(titl
 async function save(name,blob){
   const u=URL.createObjectURL(blob),a=document.createElement("a");a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);
   let sh=false,f;try{f=new File([blob],name,{type:blob.type});sh=!!navigator.canShare&&navigator.canShare({files:[f]})}catch(e){}
-  toast(`Plik „${esc(name)}” trafił do pobranych.`,sh?"Wyślij":"",()=>navigator.share({files:[f],title:name}).catch(()=>{}),12);
+  toast(`Plik „${esc(name)}” trafił do pobranych.`,sh?"Wyślij":"",()=>navigator.share({files:[f],title:name}).catch(()=>{}),5);
 }
 function pick(accept,cap){return new Promise(res=>{const i=document.createElement("input");i.type="file";i.accept=accept;if(cap)i.capture="environment";i.id="filein";i.hidden=true;const o=$("filein");if(o)o.remove();document.body.appendChild(i);i.onchange=()=>{res(i.files[0]||null);i.remove()};i.oncancel=()=>{res(null);i.remove()};i.click()})}
 
@@ -243,7 +243,7 @@ function filters(F){const all=[...allQ().values()],T=topicTree(all),subs=F.t?[..
 const qBody=q=>`${esc(q.q)}<br>→ <b>${esc(q.open?q.answers.join(" / "):q.correct)}</b>${q.open?"":` <span class="mu">(błędne: ${esc(q.wrong.join(", "))})</span>`}<div class="src">${q.level}, ${esc(tName(q.topic))}${q.sub?" › "+esc(sName(q.sub)):""}<br>Źródło: ${esc(refT(q))}</div>`;
 SC.base=()=>{const L=filt(FL,[...allQ().values()]);return`${bar("Baza zadań")}<div class="bd">${btn("Dodaj zadanie","plus",()=>go("qedit",{id:""}))}${btn("Dodaj wiele z Excela","up",()=>{IM=null;go("import")})}
   ${filters(FL)}${sel("Pokaż",FL.v,[["","wszystkie aktywne"],["m","moje i zmienione"],["h","usunięte (do przywrócenia)"]],v=>{FL.v=v;FL.n=30;redo()})}
-  <p>Znaleziono: <b>${L.length}</b></p>${L.slice(0,FL.n).map(q=>`<div class="q">${qBody(q)}<div class="row">${isHid(q.id)?btn("Przywróć","undo",()=>{hide([q.id],false);redo();toast("Zadanie przywrócone.")}):btn("Zmień","ed",()=>go("qedit",{id:q.id}))+btn("Usuń","bin",()=>{hide([q.id],true);redo();toast("Zadanie usunięte z bazy.","Cofnij",()=>{hide([q.id],false);redo()},30)})}</div></div>`).join("")}
+  <p>Znaleziono: <b>${L.length}</b></p>${L.slice(0,FL.n).map(q=>`<div class="q">${qBody(q)}<div class="row">${isHid(q.id)?btn("Przywróć","undo",()=>{hide([q.id],false);redo();toast("Zadanie przywrócone.")}):btn("Zmień","ed",()=>go("qedit",{id:q.id}))+btn("Usuń","bin",()=>{hide([q.id],true);redo();toast("Zadanie usunięte z bazy.","Cofnij",()=>{hide([q.id],false);redo()},6)})}</div></div>`).join("")}
   ${L.length>FL.n?btn("Pokaż więcej","list",()=>{FL.n+=30;redo()}):""}</div>`};
 let ED=null;
 SC.qedit=a=>{if(!ED||ED.k!==a.id){const q=a.id&&allQ().get(a.id);ED={k:a.id,q:q?structuredClone(q):{id:"",open:false,q:"",correct:"",wrong:["",""],answers:[],hint:"",ref:"",level:"B1",topic:"present and past tenses",sub:""},ans:q&&q.open?q.answers.join("; "):"",err:[],nt:false,ns:false}}
@@ -256,7 +256,7 @@ SC.qedit=a=>{if(!ED||ED.k!==a.id){const q=a.id&&allQ().get(a.id);ED={k:a.id,q:q?
   ${e.ns?tx("Nazwa poddziału (można pominąć)",q.sub,v=>q.sub=v):sel("Poddział",q.sub||"",[["","bez poddziału"],...subs.map(s=>[s,sName(s)]),["+","+ nowy poddział"]],v=>{if(v==="+"){e.ns=true;q.sub=""}else q.sub=v;redo()})}
   ${tx("Wskazówka po błędzie (można pominąć)",q.hint||"",v=>q.hint=v)}${tx("Źródło (można pominąć)",typeof q.ref==="object"&&q.ref?refT(q):q.ref||"",v=>q.ref=v)}
   ${e.err.length?`<div class="warn err" role="alert">${e.err.map(x=>`<div>${esc(x[0].toUpperCase()+x.slice(1))}.</div>`).join("")}</div>`:""}
-  ${a.id&&D.own[a.id]&&bank()[a.id]?btn("Przywróć wersję oryginalną","undo",()=>{const o=D.own[a.id];delete D.own[a.id];put("own",D.own);QC=null;ED=null;back();toast("Przywrócono oryginał.","Cofnij",()=>{saveQ(o);redo()},30)}):""}
+  ${a.id&&D.own[a.id]&&bank()[a.id]?btn("Przywróć wersję oryginalną","undo",()=>{const o=D.own[a.id];delete D.own[a.id];put("own",D.own);QC=null;ED=null;back();toast("Przywrócono oryginał.","Cofnij",()=>{saveQ(o);redo()},6)}):""}
   <div class="stick">${btn("Zapisz zadanie","ok",()=>{const n={...q,q:normGap(clean(q.q)),topic:clean(q.topic),sub:clean(q.sub),hint:clean(q.hint),ref:typeof q.ref==="string"?clean(q.ref):q.ref};
     if(n.open){n.answers=e.ans.split(";").map(clean).filter(Boolean);n.type=q.type&&a.id&&!!/___/.test(n.q)===(q.type!=="translation")?q.type:openType(n.q);delete n.correct;delete n.wrong}else{n.correct=clean(q.correct);n.wrong=q.wrong.map(clean);delete n.answers;delete n.type}
     e.err=checkQ(n);if(!n.topic)e.err.push("wybierz dział");const k=keyOf(n);if(!e.err.length&&live().some(x=>x.id!==a.id&&keyOf(x)===k))e.err.push("takie zadanie już jest w bazie");
@@ -269,7 +269,7 @@ SC.setedit=a=>{if(!ST||ST.k!==a.id){const s=D.sets[a.id];ST={k:a.id,name:s?s.nam
   ${seg(["Szukaj zadań",`Wybrane (${ch.length})`],S.only?1:0,i=>{S.only=!!i;redo()},"","Widok")}${S.only?"":filters(S.F)+`<p>Znaleziono: <b>${L.length}</b>. Dotknij zadania, żeby je wybrać.</p>`}
   ${L.slice(0,S.only?999:S.F.n).map(q=>opt("ck",S.ids.has(q.id),esc(q.q),`${esc(q.open?"otwarte: "+q.answers[0]:q.correct)}<br>${q.level}, ${esc(sName(q.sub||""))}. ${esc(refT(q))}`,"",()=>{S.ids.has(q.id)?S.ids.delete(q.id):S.ids.add(q.id);redo()})).join("")}
   ${!S.only&&L.length>S.F.n?btn("Pokaż więcej","list",()=>{S.F.n+=30;redo()}):""}
-  ${a.id?btn("Usuń ten zestaw","bin",()=>{const s=D.sets[a.id];delete D.sets[a.id];put("sets",D.sets);ST=null;if(PR)PR.setId="";back();toast("Zestaw usunięty.","Cofnij",()=>{D.sets[s.id]=s;put("sets",D.sets);redo()},30)}):""}
+  ${a.id?btn("Usuń ten zestaw","bin",()=>{const s=D.sets[a.id];delete D.sets[a.id];put("sets",D.sets);ST=null;if(PR)PR.setId="";back();toast("Zestaw usunięty.","Cofnij",()=>{D.sets[s.id]=s;put("sets",D.sets);redo()},6)}):""}
   <div class="stick"><p>Wybrano: <b>${c}</b> zamkniętych, <b>${o}</b> otwartych.</p>${btn("Zapisz zestaw","ok",()=>{if(!S.name.trim())return info("Podaj nazwę zestawu");if(c<5)return info("Za mało zadań",`Wybierz co najmniej 5 zadań zamkniętych. Teraz: ${c}. Bardzo podobne zadania (różniące się np. rzeczownikiem) liczą się jako jedno.`);
     const id=a.id||uidS();D.sets[id]={id,name:S.name.trim(),ids:[...S.ids],t:Date.now()};if(!put("sets",D.sets))return;ST=null;if(PR){PR.setId=id;const w=COMBOS.find(([n,k])=>n<=c&&(!k||o>=5));PR.n=w[0];PR.o=w[1]}back();toast("Zestaw zapisany.")},"p")}</div></div>`};
 
@@ -418,10 +418,10 @@ SC.result=a=>{const s=D.ses[a.sid],r=s&&s.res[a.n];if(!r)return gone();const e=s
   <p>Test nr ${r.p.num}, wersja ${"AB"[r.p.ver]}<br>Zadania zamknięte: <b>${e.c} z ${r.p.n}</b>${r.p.o?`<br>Zadania otwarte: <b>${pl(e.o)} z 10</b>`:""}</p><h2>Co odczytano</h2><div class="gr">${r.p.key.map((k,i)=>{const x=r.answers[i];return`<span class="${x===k?"":"no"}">${i+1}. ${x<0?"–":"ABC"[x]}${x===k?" ✓":` → ${"ABC"[k]}`}</span>`}).join("")}</div><small>Zielone: dobrze. Czerwone: źle, po strzałce poprawna. Kreska: brak odpowiedzi.</small>${det}
   ${V?"":'<p class="mu">Ocena pochodzi z klucza w ramce kartki. Treści zadań nie ma na tym urządzeniu.</p>'}
   <div class="end"></div>${btn("Popraw numer, wersję lub punkty","ed",()=>{EC=null;go("edit",{sid:s.id,n:r.number,scan:a.scan})})}
-  ${a.undo?btn("Cofnij zapis tego wyniku","undo",()=>{const x=s.res[a.n];if(a.undo.old)s.res[a.n]=a.undo.old;else delete s.res[a.n];saveSes(s);lastSig="";go("camera",{},true);toast("Zapis cofnięty.","Przywróć",()=>{s.res[x.number]=x;saveSes(s);redo()},30)}):a.scan?"":btn("Usuń ten wynik","bin",()=>delRes(s,r))}
+  ${a.undo?btn("Cofnij zapis tego wyniku","undo",()=>{const x=s.res[a.n];if(a.undo.old)s.res[a.n]=a.undo.old;else delete s.res[a.n];saveSes(s);lastSig="";go("camera",{},true);toast("Zapis cofnięty.","Przywróć",()=>{s.res[x.number]=x;saveSes(s);redo()},6)}):a.scan?"":btn("Usuń ten wynik","bin",()=>delRes(s,r))}
   ${a.scan?btn("Zakończ i pokaż listę","list",()=>go("session",{id:s.id},true))+btn("Skanuj następną kartkę","cam",()=>{sid=s.id;go("camera",{},true)},"p"):""}</div>`};
-async function delRes(s,r){const e=score(r);if(!await dialog(`Usunąć wynik ucznia nr ${r.number}?`,`<p>${pl(e.pts)}/${e.max} pkt, ocena ${e.grade}. Zniknie z listy „${esc(s.name)}”.</p><p>Po usunięciu przez 30 sekund będzie widoczny przycisk „Cofnij”.</p>`,[["Nie, zostaw wynik","back",0],["Tak, usuń wynik","bin",1,"del"]]))return;
-  delete s.res[r.number];saveSes(s);back();toast(`Usunięto wynik ucznia nr ${r.number}.`,"Cofnij",()=>{const t=D.ses[s.id];if(t.res[r.number])return info("Ten numer ma już nowy wynik");t.res[r.number]=r;saveSes(t);redo()},30)}
+async function delRes(s,r){const e=score(r);if(!await dialog(`Usunąć wynik ucznia nr ${r.number}?`,`<p>${pl(e.pts)}/${e.max} pkt, ocena ${e.grade}. Zniknie z listy „${esc(s.name)}”.</p><p>Po usunięciu przez 6 sekund będzie widoczny przycisk „Cofnij”.</p>`,[["Nie, zostaw wynik","back",0],["Tak, usuń wynik","bin",1,"del"]]))return;
+  delete s.res[r.number];saveSes(s);back();toast(`Usunięto wynik ucznia nr ${r.number}.`,"Cofnij",()=>{const t=D.ses[s.id];if(t.res[r.number])return info("Ten numer ma już nowy wynik");t.res[r.number]=r;saveSes(t);redo()},6)}
 let EC=null;
 SC.edit=a=>{const s=D.ses[a.sid],r=s&&s.res[a.n];if(!r)return gone();if(!EC)EC={number:r.number,p:r.p,answers:r.answers.slice(),open:(r.open||[]).slice()};const c=EC,Q=quizOf(r.p);
   const setV=v=>{if(v===c.p.ver)return;const p=Q?payloadOf(Q,v):(s.keys||{})[[c.p.num,c.p.uid,v].join("-")]||(r.p.ver===v?r.p:null);if(!p)return info(`Nie znam klucza wersji ${"AB"[v]}`,"Zeskanuj jedną nieuszkodzoną kartkę tej wersji albo przenieś kopię zapasową z komputera.");c.p=p;redo()};
@@ -449,7 +449,7 @@ SC.help=a=>{const d=(t,l,x="")=>`<details class="box"${x}><summary>${t}</summary
   ${d("Aplikacja nie widzi kartki",["Muszą być widoczne wszystkie 4 czarne kwadraty w rogach.","Pokazuj jedną kartkę naraz. Rozetnij arkusz A4 na pół.","Połóż kartkę na gładkim, jednobarwnym blacie. Obrus w kratkę i klawiatura przeszkadzają.","Na białym stole połóż pod spód coś ciemniejszego.","Drukuj w skali 100%, na białym papierze."])}
   ${d("Uczeń zamalował ramkę",["Kod jest powtórzony na czterech bokach. Zwykle wystarczy jeden czytelny bok.","Gdy zamalowane są wszystkie: „Nie czyta?”, potem „Ramka zniszczona” i wybierz test oraz wersję A lub B."])}
   ${d("Krzyżyki, dwa kółka, wymazane odpowiedzi",["Aplikacja nie zgaduje. Pokaże wycinek kartki i poprosi o decyzję.","Puste zadania wymieni i poprosi o potwierdzenie.","Każdą odpowiedź, punkty, numer ucznia i wersję można później zmienić: Wyniki, lista, uczeń, „Popraw”."])}
-  ${d("Zły numer ucznia albo pomyłka",["Otwórz Wyniki, listę i ucznia. Wybierz „Popraw numer, wersję lub punkty”.","Po usunięciu przez 30 sekund działa przycisk „Cofnij”."])}
+  ${d("Zły numer ucznia albo pomyłka",["Otwórz Wyniki, listę i ucznia. Wybierz „Popraw numer, wersję lub punkty”.","Po usunięciu przez 6 sekund działa przycisk „Cofnij”."])}
   ${d("Hasło do bazy",["Hasło wpisuje się raz na każdym urządzeniu. Zaznacz „Pokaż hasło”, żeby zobaczyć litery.","Wielkość liter nie ma znaczenia. Słowa oddziel spacją albo myślnikiem.","Aplikacja znów pyta o hasło? Pewnie wyczyszczono dane przeglądarki. Wpisz hasło, potem wczytaj kopię zapasową."])}
   ${d("Kopia zapasowa i drugi telefon lub komputer",["Ustawienia, „Zapisz kopię do pliku”. Wyślij plik do siebie, na przykład mailem.","Na drugim urządzeniu: Ustawienia, „Wczytaj kopię z pliku”. Nic nie zginie, dane się połączą.","Zrób kopię po każdym większym sprawdzaniu. Wyczyszczenie danych Chrome usuwa wyniki."])}
   ${d("Nie słychać dźwięku albo nie ma wibracji",["Sprawdź głośność multimediów w telefonie, nie tylko dzwonka.","W Ustawieniach aplikacji włącz dźwięk i wibrację i dotknij nazwy, żeby wypróbować."])}
@@ -462,7 +462,7 @@ function stats(s){const R=recs(s).map(r=>[r,score(r)]),n=R.length||1,miss=new Ma
   return{R,pct:R.reduce((a,x)=>a+x[1].pct,0)/n,gr:R.reduce((a,x)=>a+x[1].grade,0)/n,hard:[...miss.values()].sort((a,b)=>b.n-a.n).slice(0,5)}}
 const p1=x=>pl(Math.round(x*10)/10);
 SC.session=a=>{const s=D.ses[a.id];if(!s)return gone();const S=stats(s),fn=s.name.normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/ł/g,"l").replace(/Ł/g,"L").replace(/[^\w-]+/g,"-").replace(/^-|-$/g,"")||"lista";
-  const del=async()=>{if(!await dialog(`Usunąć listę „${esc(s.name)}”?`,`<p>Zniknie ${kart(S.R.length)}. Po usunięciu przez 30 sekund będzie widoczny przycisk „Cofnij”.</p>`,[["Nie, zostaw listę","back",0],["Tak, usuń listę","bin",1,"del"]]))return;delete D.ses[s.id];put("ses:"+s.id);back();toast("Lista usunięta.","Cofnij",()=>{D.ses[s.id]=s;saveSes(s);redo()},30)};
+  const del=async()=>{if(!await dialog(`Usunąć listę „${esc(s.name)}”?`,`<p>Zniknie ${kart(S.R.length)}. Po usunięciu przez 6 sekund będzie widoczny przycisk „Cofnij”.</p>`,[["Nie, zostaw listę","back",0],["Tak, usuń listę","bin",1,"del"]]))return;delete D.ses[s.id];put("ses:"+s.id);back();toast("Lista usunięta.","Cofnij",()=>{D.ses[s.id]=s;saveSes(s);redo()},6)};
   const csv=()=>save(`wyniki-${fn}.csv`,new Blob(["\ufeff"+[["Nr","Test","Wersja","Zamknięte","Otwarte","Punkty","Maks.","Procent","Ocena","Błędne odpowiedzi"],...S.R.map(([r,e])=>[r.number,r.p.num,"AB"[r.p.ver],e.c,pl(e.o),pl(e.pts),e.max,p1(e.pct),e.grade,e.wrong.join(" ")])].map(r=>r.join(";")).join("\r\n")+"\r\n"],{type:"text/csv;charset=utf-8"}));
   const pdf=()=>save(`wyniki-${fn}.pdf`,toPDF(tablePens([...s.name].map(c=>badChar(c)?" ":c).join(""),`${today(s.t)}. Prace: ${S.R.length}. Średni wynik: ${p1(S.pct)}%. Średnia ocen: ${p1(S.gr)}.`,[{t:"Nr",x:16,b:1},{t:"Test",x:38},{t:"Wersja",x:60},{t:"Punkty",x:88},{t:"Procent",x:122},{t:"Ocena",x:158,b:1}],S.R.map(([r,e])=>[r.number,r.p.num,"AB"[r.p.ver],`${pl(e.pts)}/${e.max}`,p1(e.pct)+"%",e.grade]),S.hard.length?["Najtrudniejsze zadania (liczba błędów):",...S.hard.map(h=>`${h.n}×  ${h.q.q}  (${h.q.correct})`)]:[]),s.name));
   return`${bar(esc(s.name),null,"Listy")}<div class="bd" style="gap:10px">${S.R.length?`<p>Prace: <b>${S.R.length}</b>. Średni wynik: <b>${p1(S.pct)}%</b>. Średnia ocen: <b>${p1(S.gr)}</b>.</p><small>Dotknij wiersza, żeby zobaczyć, poprawić albo usunąć wynik.</small>
@@ -474,7 +474,7 @@ SC.session=a=>{const s=D.ses[a.id];if(!s)return gone();const S=stats(s),fn=s.nam
 /* ================= ustawienia ================= */
 SC.settings=()=>{const S=D.set,G=S.grades,ch=(i,d)=>{const lo=i?G[i-1]+1:1,hi=i<4?G[i+1]-1:100;G[i]=Math.max(lo,Math.min(hi,G[i]+d));saveSet();redo()},tg=(k)=>()=>{S[k]=!S[k];saveSet();redo()},tk=Object.keys(TONES),vk=Object.keys(VIBS);
   return`${bar("Ustawienia")}<div class="bd" style="gap:10px"><div><h2>Progi ocen</h2><small>Od ilu procent jest dana ocena. Zmiana działa też na zapisane listy.</small></div><div class="box" style="padding:2px 12px">${[6,5,4,3,2].map(g=>`<div class="g"><div><b>${g}</b><br>${GN[g]}</div>${btn("−","",()=>ch(g-2,-1),"",`aria-label="Obniż próg oceny ${g}"`)}<div class="v">${G[g-2]}%</div>${btn("+","",()=>ch(g-2,1),"",`aria-label="Podnieś próg oceny ${g}"`)}</div>`).join("")}<div class="g" style="border:0;padding:8px 0"><div><b>1</b> niedostateczny: poniżej ${G[0]}%</div></div></div>
-  ${btn("Przywróć progi szkolne","undo",()=>{const o=G.slice();S.grades=DEF.grades.slice();saveSet();redo();toast("Przywrócono 40, 55, 70, 85, 100.","Cofnij",()=>{S.grades=o;saveSet();redo()},15)})}
+  ${btn("Przywróć progi szkolne","undo",()=>{const o=G.slice();S.grades=DEF.grades.slice();saveSet();redo();toast("Przywrócono 40, 55, 70, 85, 100.","Cofnij",()=>{S.grades=o;saveSet();redo()},5)})}
   <h2 style="margin-top:10px">Dźwięk po odczytaniu kartki</h2>${opt("ck",S.sound,S.sound?"Dźwięk włączony":"Dźwięk wyłączony","","",tg("sound"))}
   ${S.sound?`<div class="subs" role="radiogroup" aria-label="Dźwięk" style="margin-left:0">${tk.map(k=>opt("rd",S.tone===k,TONES[k],"",I("play"),()=>{S.tone=k;saveSet();redo();playTone(k,S.vol)})).join("")}</div><small>Dotknij nazwy, żeby posłuchać.</small>
   <label class="f"><span>Głośność: <span id="vt">${S.vol}</span>%</span><input type="range" min="10" max="100" step="10" value="${S.vol}"${inp((v)=>{S.vol=+v;$("vt").textContent=v;saveSet();clearTimeout(deb);deb=setTimeout(()=>playTone(S.tone,S.vol),200)})}></label>`:""}
@@ -510,6 +510,6 @@ try{const s=history.state;if(s&&SC[s.name]&&!["camera","review","edit","qedit","
 openBank().then(()=>{render(true);(window.requestIdleCallback||(f=>setTimeout(f,300)))(()=>{if(!locked)allQ()})});
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persisted().then(p=>{if(!p)navigator.storage.persist()}).catch(()=>{});
 if(PWA&&"serviceWorker"in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").then(r=>{
-  const ask=w=>{if(navigator.serviceWorker.controller)toast("Jest nowa wersja aplikacji.","Włącz",()=>{navigator.serviceWorker.addEventListener("controllerchange",()=>location.reload(),{once:true});w.postMessage("update")},20)};
+  const ask=w=>{if(navigator.serviceWorker.controller)toast("Jest nowa wersja aplikacji.","Włącz",()=>{navigator.serviceWorker.addEventListener("controllerchange",()=>location.reload(),{once:true});w.postMessage("update")},8)};
   if(r.waiting)ask(r.waiting);r.addEventListener("updatefound",()=>{const w=r.installing;w.addEventListener("statechange",()=>{if(w.state==="installed")ask(w)})});
 }).catch(()=>{}));
