@@ -43,3 +43,6 @@ Prawdziwy telefon, drukarka, papier i pismo uczniów.
 Aplikacja z zaszyfrowaną bazą trafiła do repozytorium. Odblokowanie hasłem i start bez
 internetu sprawdzone lokalnie w przeglądarce. Powstały slajdy, GIF, kolaż i logo-mozaika.
 Do zrobienia: włączyć Pages i przejść próbę na prawdziwym telefonie i wydruku.
+
+## 10. Nowe logo
+Spośród ośmiu propozycji wybrane: sam napis „kartkówka 2.0”, bez łzy. Zastąpiło ikonę z uczniem.
