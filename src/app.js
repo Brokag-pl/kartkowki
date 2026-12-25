@@ -391,8 +391,35 @@ function settle(r){
   if(hist.length&&(hist[0].num!==r.num||hist[0].uid!==r.uid||hist[0].ver!==r.ver||!same(hist[0].key,r.key)))hist=[];
   const p=hist[hist.length-1];hist.push(r);if(p&&full(p)===full(r))return r;if(hist.length<4)return null;
   const o={...r,answers:r.answers.slice(),why:r.why.slice(),open:r.open.slice(),crops:Object.assign({},...hist.map(h=>h.crops))};
-  r.answers.forEach((_,i)=>{if(hist.some(h=>h.answers[i]!==r.answers[i]||h.why[i]!==r.why[i])){if(o.why[i]==="ok"||o.why[i]==="blank")o.why[i]="faint";o.answers[i]=-1}});
+  r.answers.forEach((_,i)=>{if(hist.some(h=>h.answers[i]!==r.answers[i]||h.why[i]!==r.why[i])){if(o.why[i]==="ok"||o.why[i]==="blank")o.why[i]="faint";o.answers[i]=-1;if(o.guess)o.guess=o.guess.map((g,j)=>j===i?-1:g)}});
   r.open.forEach((_,i)=>{if(hist.some(h=>h.open[i]!==r.open[i]))o.open[i]=null});if(hist.some(h=>h.number!==r.number||h.numberDoubt!==r.numberDoubt)){o.number=0;o.numberDoubt=true}return o;
+}
+/* każda kartka: po złapaniu w podglądzie pełne zdjęcie z matrycy (z ustawieniem ostrości), bo klatka wideo bywa poruszona */
+const doubts=r=>r.why.filter(w=>w!=="ok"&&w!=="blank").length+(r.numberDoubt?1:0)+r.open.filter(x=>x===null).length;
+/* rozstrzyga zdjęcie, bo jest ostrzejsze; gdy zdjęcie i podgląd pewnie mówią co innego, decyduje nauczyciel */
+function merge(v,p){
+  const o={...p,answers:p.answers.slice(),why:p.why.slice(),open:p.open.slice(),crops:{...v.crops,...p.crops}},sure=w=>w==="ok"||w==="blank";
+  o.why.forEach((w,i)=>{if(w==="lost"&&v.why[i]!=="lost"){o.why[i]=v.why[i];o.answers[i]=v.answers[i];if(v.crops&&v.crops[i])o.crops[i]=v.crops[i]}
+    else if(sure(w)&&sure(v.why[i])&&(w!==v.why[i]||p.answers[i]!==v.answers[i])){o.why[i]="faint";o.answers[i]=-1;if(o.guess)o.guess=o.guess.map((g,j)=>j===i?-1:g);if(!o.crops[i]&&v.crops)o.crops[i]=v.crops[i]}});
+  o.open.forEach((x,i)=>{if(x!==null&&v.open[i]!==null&&v.open[i]!==x)o.open[i]=null});
+  if(!v.numberDoubt&&!p.numberDoubt&&v.number!==p.number){o.number=0;o.numberDoubt=true}
+  return o;
+}
+async function still(z,forced,alive){
+  const t=stream&&stream.getVideoTracks()[0];if(!t||typeof ImageCapture==="undefined")return z;
+  let best=null;
+  for(let n=0;n<2&&alive()&&(!best||doubts(best));n++){ // drugie zdjęcie tylko, gdy pierwsze budzi wątpliwości
+    hint("Robię ostre zdjęcie…","Trzymaj nieruchomo.");
+    try{await new Promise(q=>setTimeout(q,450));
+      const ic=new ImageCapture(t);let po={};try{const c=await ic.getPhotoCapabilities();if(c.fillLightMode&&c.fillLightMode.includes("off"))po={fillLightMode:"off"}}catch(e){} // flesz robi odblaski
+      const blob=await Promise.race([ic.takePhoto(po),new Promise((_,no)=>setTimeout(()=>no(new Error("czas")),6000))]);
+      const b=await createImageBitmap(blob,{imageOrientation:"from-image"});let r=null;
+      for(const m of PHOTO_SIZES){const k=Math.min(1,m/Math.max(b.width,b.height)),x=await decodeSrc(b,Math.round(b.width*k),Math.round(b.height*k),forced);
+        if(x.ok&&!x.two&&x.num===z.num&&x.uid===z.uid&&x.ver===z.ver&&same(x.key,z.key)&&(!r||doubts(x)<doubts(r)))r=x;if(k===1||r&&!doubts(r))break}
+      b.close();if(r&&(!best||doubts(r)<doubts(best)))best=r;
+    }catch(e){break}
+  }
+  return best?merge(z,best):z;
 }
 async function loop(my){
   const v=$("vid"),alive=()=>my===seq&&camOn&&cur.name==="camera";
@@ -406,7 +433,7 @@ async function loop(my){
     if(r.ok){gone0=0;
       if(r.two){hist=[];hint("Widzę dwie kartki","Zostaw w kadrze tylko jedną.")}
       else if(sameCard(r))hint(r.number?`Ta kartka jest już zapisana (uczeń nr ${r.number})`:"Ta kartka jest już zapisana","Połóż następną.");
-      else{const z=settle(r);if(z){hist=[];return found(z)}hint("Widzę kartkę","Przytrzymaj chwilę nieruchomo.")}}
+      else{let z=settle(r);if(z){hist=[];z=await still(z,cur.a.f,alive);if(!alive())return;return found(z)}hint("Widzę kartkę","Przytrzymaj chwilę nieruchomo.")}}
     else{hist=[];if(++gone0>=8)lastSig="";if(gone0>1){const h=WHYS[r.why]||WHYS.corners;hint(h[0],gone0>60?"Nadal nie wychodzi? Dotknij „Nie czyta?”.":h[1])}}
     await new Promise(q=>setTimeout(q,Math.max(20,(r.corners?70:140)-(performance.now()-t0))));
   }
@@ -428,7 +455,7 @@ function found(r){
   const s=D.ses[sid],p=cleanP(r);s.keys=s.keys||{};const kk=[p.num,p.uid,p.ver].join("-"),qk=D.quiz[p.num+"-"+p.uid],kn=s.keys[kk]||(qk&&payloadOf(qk,p.ver));
   if(kn&&!same(kn.key,p.key)&&!r.forced){info("Kod w ramce nie zgadza się z tym testem",`Kartka podaje inny klucz niż zapisany dla testu nr ${p.num}, wersja ${"AB"[p.ver]}. Nic nie zapisano. Zrób drugie zdjęcie albo wybierz test ręcznie: „Nie czyta?”, „Ramka zniszczona”.`).then(()=>{if(cur.name==="camera")startCam()});return}
   signal();if(!s.keys[kk]){s.keys[kk]=p;saveSes(s)}
-  const v=verdict(r);pend={p,number:r.numberDoubt?0:r.number,answers:r.answers.map((a,i)=>r.why[i]==="ok"?a:r.why[i]==="blank"?-1:null),open:p.o?r.open.slice():[],marks:v.marks,blanks:v.blanks,many:v.review.includes("many"),why:r.why,owhy:r.owhy,crops:r.crops||{},nd:r.numberDoubt||!!r.forced,sig:sigOf(r),read:{answers:r.answers,why:r.why}};
+  const v=verdict(r);pend={p,number:r.numberDoubt?0:r.number,answers:r.answers.map((a,i)=>r.why[i]==="ok"?a:r.why[i]==="blank"?-1:r.guess&&r.guess[i]>=0?r.guess[i]:null),guess:r.guess||[],open:p.o?r.open.slice():[],marks:v.marks,blanks:v.blanks,many:v.review.includes("many"),why:r.why,owhy:r.owhy,crops:r.crops||{},nd:r.numberDoubt||!!r.forced,sig:sigOf(r),read:{answers:r.answers,why:r.why}};
   if(r.forced)pend.number=r.number;if(v.auto&&!p.o)return commit(pend);go("review",{},true);
 }
 /* wspólne kontrolki karty */
@@ -439,11 +466,11 @@ const osum=c=>c.open.reduce((a,x)=>a+(x||0),0);
 const WT={multi:"Zaznaczono więcej niż jedno kółko.",faint:"Krzyżyk, blady albo wymazany ślad.",stray:"Kreska wychodzi poza kółko. Może być przekreślone.",lost:"Nie widać dobrze kółek w tym miejscu."};
 function pic(c){if(!c)return"";if(!c.u){const v=document.createElement("canvas");v.width=c.w;v.height=c.h;const x=v.getContext("2d"),d=x.createImageData(c.w,c.h);for(let i=0;i<c.d.length;i++){d.data[4*i]=d.data[4*i+1]=d.data[4*i+2]=c.d[i];d.data[4*i+3]=255}x.putImageData(d,0,0);c.u=v.toDataURL("image/png")}return`<img class="cr" src="${c.u}" alt="Wycinek kartki">`}
 SC.review=()=>{const c=pend;if(!c)return gone();const n0=c.number>=1&&c.number<=39,left=(n0?0:1)+c.answers.filter(a=>a===null).length+(c.p.o?c.open.filter(x=>x==null).length:0),todo=c.nd||c.marks.length;
-  const row=i=>`<div class="it ${c.answers[i]===null?"miss":""}"><b>Zadanie ${i+1}</b><span>${WT[c.why&&c.why[i]]||""}</span>${pic(c.crops[i])}${seg(["A","B","C","brak"],c.answers[i]===null?-1:c.answers[i]<0?3:c.answers[i],k=>{c.answers[i]=k===3?-1:k;redo()},"",`Odpowiedź w zadaniu ${i+1}`)}</div>`;
+  const row=i=>`<div class="it ${c.answers[i]===null?"miss":""}"><b>Zadanie ${i+1}</b><span>${WT[c.why&&c.why[i]]||""}${c.guess&&c.guess[i]>=0?` <b>Propozycja: ${"ABC"[c.guess[i]]}.</b>`:""}</span>${pic(c.crops[i])}${seg(["A","B","C","brak"],c.answers[i]===null?-1:c.answers[i]<0?3:c.answers[i],k=>{c.answers[i]=k===3?-1:k;redo()},"",`Odpowiedź w zadaniu ${i+1}`)}</div>`;
   return`<div class="okb ${todo?"":"flash"}"${todo?' style="background:#7a4d00"':""}>${I(todo?"eye":"ok")}<div>${c.hand?"Wpisz odpowiedzi z kartki":todo?"Karta odczytana, sprawdź wątpliwe miejsca":"Karta odczytana"}<small>${n0?`Uczeń nr ${c.number}`:"Numer ucznia do ustawienia"}, wersja ${"AB"[c.p.ver]}, test nr ${c.p.num}</small></div></div><div class="bd" style="gap:9px">
   ${c.many&&!c.hand?`<p class="warn"><b>Niejasnych albo pustych miejsc: ${c.marks.length+c.blanks.length} z ${c.p.n}.</b> Porównaj ekran z papierową kartką.</p>`:""}
   ${c.nd?`<h2>Numer z dziennika</h2>${c.hand?"":"<small>Nie jest pewny. Wpisz go z kartki.</small>"}${pic(c.crops.num)}${numCtl(c,redo)}`:""}
-  ${c.marks.length?`<h2>Zdecyduj: ${zad(c.marks.length)}</h2><small>Aplikacja nie zgaduje. Zaznacz odpowiedź, którą uznajesz.</small>${c.marks.map(row).join("")}`:""}
+  ${c.marks.length?`<h2>Sprawdź: ${zad(c.marks.length)}</h2><small>Gdzie jedno kółko wyraźnie przeważa, odpowiedź jest już zaproponowana. Popraw ją, jeśli się nie zgadza z wycinkiem.</small>${c.marks.map(row).join("")}`:""}
   ${c.blanks.length?`<h2>Bez odpowiedzi</h2><p>Puste zadania: <b>${c.blanks.map(i=>i+1).join(", ")}</b>. Dostaną 0 punktów. Zgadza się z kartką?</p><details class="box"${c.blanks.length<4?" open":""}><summary>Pokaż i popraw puste</summary>${c.blanks.map(row).join("")}</details>`:""}
   ${c.p.o?`<div><h2>Punkty za zadania otwarte</h2><small>${c.open.every(x=>x==null)?"Na kartce nie ma pewnie zamalowanych punktów. Ustaw je tutaj.":"Zaznaczone odczytano z kartki. Dotknij innej liczby, żeby poprawić."}</small></div>${openCtl(c,redo,1)}`:""}
   ${btn(c.hand?"Nie zapisuj":"Zła kartka, nie zapisuj","x",()=>{pend=null;go("camera",{},true)})}
@@ -497,7 +524,7 @@ SC.help=a=>{const d=(t,l,x="")=>`<details class="box"${x}><summary>${t}</summary
   ${d("Za ciemno albo obraz jest nieostry",["Zapal światło albo dotknij „Włącz latarkę”.","Odsuń się od lampy, jeśli kartka się błyszczy.","Przetrzyj obiektyw. Trzymaj telefon około 25–30 cm nad kartką."])}
   ${d("Aplikacja nie widzi kartki",["Muszą być widoczne wszystkie 4 czarne kwadraty w rogach.","Pokazuj jedną kartkę naraz. Rozetnij arkusz A4 na pół.","Połóż kartkę na gładkim, jednobarwnym blacie. Obrus w kratkę i klawiatura przeszkadzają.","Na białym stole połóż pod spód coś ciemniejszego.","Drukuj w skali 100%, na białym papierze."])}
   ${d("Uczeń zamalował ramkę",["Kod jest powtórzony na czterech bokach. Zwykle wystarczy jeden czytelny bok.","Gdy zamalowane są wszystkie: „Nie czyta?”, potem „Ramka zniszczona” i wybierz test oraz wersję A lub B."])}
-  ${d("Krzyżyki, dwa kółka, wymazane odpowiedzi",["Pomyłka na kartce: uczeń stawia duży X przez zamalowane kółko, tak żeby wystawał poza nie, i zamalowuje inne. Wyraźną poprawkę aplikacja przyjmie sama.","Aplikacja nie zgaduje. Pokaże wycinek kartki i poprosi o decyzję.","Puste zadania wymieni i poprosi o potwierdzenie.","Każdą odpowiedź, punkty, numer ucznia i wersję można później zmienić: Wyniki, lista, uczeń, „Popraw”."])}
+  ${d("Krzyżyki, dwa kółka, wymazane odpowiedzi",["Pomyłka na kartce: uczeń stawia duży X przez zamalowane kółko, tak żeby wystawał poza nie, i zamalowuje inne. Wyraźną poprawkę aplikacja przyjmie sama.","Wątpliwe miejsca aplikacja pokaże na wycinku, często z propozycją odpowiedzi. Zapisze dopiero po Twoim „Zatwierdź”.","Puste zadania wymieni i poprosi o potwierdzenie.","Każdą odpowiedź, punkty, numer ucznia i wersję można później zmienić: Wyniki, lista, uczeń, „Popraw”."])}
   ${d("Zły numer ucznia albo pomyłka",["Otwórz Wyniki, listę i ucznia. Wybierz „Popraw numer, wersję lub punkty”.","Po usunięciu przez 6 sekund działa przycisk „Cofnij”."])}
   ${d("Hasło do bazy",["Hasło wpisuje się raz na każdym urządzeniu. Zaznacz „Pokaż hasło”, żeby zobaczyć litery.","Wielkość liter nie ma znaczenia. Słowa oddziel spacją albo myślnikiem.","Aplikacja znów pyta o hasło? Pewnie wyczyszczono dane przeglądarki. Wpisz hasło, potem wczytaj kopię zapasową."])}
   ${d("Kopia zapasowa i drugi telefon lub komputer",["Ustawienia, „Zapisz kopię do pliku”. Wyślij plik do siebie, na przykład mailem.","Na drugim urządzeniu: Ustawienia, „Wczytaj kopię z pliku”. Nic nie zginie, dane się połączą.","Zrób kopię po każdym większym sprawdzaniu. Wyczyszczenie danych Chrome usuwa wyniki."])}

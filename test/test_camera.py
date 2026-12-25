@@ -45,4 +45,13 @@ with sync_playwright() as p:
     B(g,'Skanuj następną').click();g.wait_for_timeout(500);T('ta sama karta nie zapisuje się drugi raz',g.evaluate(f"Object.keys({S}).length")==1 and g.evaluate("cur.name")=='camera',g.locator('#ht').text_content())
     until(g,f"Object.keys({S}).length===2",60);r=g.evaluate(S);T('kamera: druga karta',all(r[str(n)]['answers']==exp[n] for n in exp));st=g.evaluate("({n:STATS.n,ms:STATS.ms.slice().sort((a,b)=>a-b),rt:STATS.rt.slice().sort((a,b)=>a-b)})");print('   klatki',st['n'],'; dekodowanie w workerze: mediana %.0f ms, max %.0f; cała klatka mediana %.0f ms'%(st['ms'][len(st['ms'])//2],st['ms'][-1],st['rt'][len(st['rt'])//2]))
     B(g,'Zakończ i pokaż').click();g.wait_for_timeout(600);n1=g.evaluate('STATS.n');g.wait_for_timeout(700);T('po wyjściu aparat i pętla stoją',g.evaluate('STATS.n')==n1 and g.evaluate('stream===null&&wk===null'));k.close();(OUT/'cam.y4m').unlink()
+    # --- ostre zdjęcie przy wątpliwym podglądzie: łączenie dwóch odczytów
+    k2=p.chromium.launch();m=newpage(k2.new_context())
+    R=lambda why,ans,num=5:dict(why=why,answers=ans,open=[],number=num,numberDoubt=False,crops={})
+    J=lambda v,f:(lambda o:(o['why'],o['answers'],o['numberDoubt']))(m.evaluate('([a,b])=>merge(a,b)',[v,f]))
+    T('zdjęcie rozstrzyga rząd wątpliwy w podglądzie',J(R(['faint'],[-1]),R(['ok'],[1]))==(['ok'],[1],False))
+    T('dwa pewne, różne odczyty: decyduje nauczyciel',J(R(['ok','blank','ok'],[0,-1,2]),R(['ok','ok','blank'],[1,2,-1]))==(['faint']*3,[-1]*3,False))
+    T('przekreślenie widoczne tylko na zdjęciu zostaje do decyzji',J(R(['ok'],[0]),R(['stray'],[-1]))==(['stray'],[-1],False))
+    T('różne numery z dziennika: do wpisania',J(R(['ok'],[0],5),R(['ok'],[0],6))[2] is True)
+    T('pełne zdjęcie: rozmiary dostępne',m.evaluate('PHOTO_SIZES.length')==3);k2.close()
 T('brak błędów strony i ruchu w sieci',not errs,errs[:8] or '');print(f'\n{len(ok)} OK, {len(bad)} błędów:',bad);sys.exit(bool(bad))

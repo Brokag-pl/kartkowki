@@ -71,3 +71,13 @@ zamalowanych kółek. Warunek poprawki zaostrzono i wszystkie testy powtórzono.
 - Poprawka dużym X przechodzi bez pytania mniej więcej w połowie przypadków.
 - Na 7 zdjęciach prawdziwych wydruków przy rozmiarze 1800 px zostaje 0–3 miejsc na kartkę do sprawdzenia.
 - Poprawiania pomyłek dużym X nie sprawdzono jeszcze na prawdziwym wydruku.
+
+## Po dodaniu propozycji i przyjmowania jasnych zaznaczeń (25.12.2026)
+
+- Kampania 8000 zdjęć i porównanie 6000 zdjęć trzema wersjami czytnika: 0 cichych błędów.
+- Skreślenia długopisem (około 1200 zdjęć): 0 cichych błędów.
+- **Znane ograniczenie, obecne od początku:** skreślenie ołówkiem na poruszonym zdjęciu może
+  przejść niezauważone (5 zdjęć na około 1200). Ostre zdjęcie z aparatu ma to ograniczać,
+  co nie jest jeszcze sprawdzone na telefonie.
+- Propozycje w porównaniu (celowo trudne zdjęcia): 5384 z 5991 zgodne z zamiarem ucznia;
+  596 wskazywało odpowiedź, którą uczeń skreślił lub wymazał. Dlatego trzeba je sprawdzić na wycinku.

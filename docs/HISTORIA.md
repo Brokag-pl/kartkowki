@@ -61,3 +61,11 @@ Po zmianie progów zostają zwykle 0–3 miejsca: podwójne zaznaczenia, bardzo 
 poza kółkiem. Pomyłkę można teraz poprawić: duży X na złym kółku i zamalowane właściwe.
 Testy wyłapały, że cień i plama mogą udawać X, więc warunek zaostrzono. Skutek: w symulacji
 tylko około połowy poprawek przechodzi bez pytania, o resztę aplikacja pyta.
+
+## 14. Ostre zdjęcie, blade zaznaczenia i propozycje
+Po złapaniu kartki w podglądzie aparat robi pełne zdjęcie (bez flesza) i odczytuje je razem
+z podglądem; gdy oba pewnie mówią co innego, decyduje nauczyciel. Jasne i niedbałe, ale jedyne
+w wierszu zamalowanie jest przyjmowane. W pozostałych wątpliwych miejscach aplikacja proponuje
+odpowiedź, którą trzeba zatwierdzić. Na 7 prawdziwych kartkach: rano 51 miejsc do sprawdzenia,
+potem 10, teraz 6. Pierwsze wersje nowej reguły przepuszczały skreślenia na poruszonych
+zdjęciach, więc zaostrzano ją trzykrotnie. Ostrego zdjęcia nie sprawdzono na prawdziwym telefonie.

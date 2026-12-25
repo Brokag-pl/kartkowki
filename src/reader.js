@@ -193,7 +193,9 @@ function bubbles(S,W,y,xs,black,quest){
     let arms=0,left=0;if(quest===true)for(const g0 of[45,135,225,315]){let hit=false;for(let g=g0-20;g<=g0+20&&!hit;g+=4){const t=g*Math.PI/180,c=Math.cos(t),q=Math.sin(t);hit=[4.1,4.6].every(rr=>paper-(S(cx+rr*c,cy+rr*q)+S(cx+(rr+.2)*c,cy+(rr+.2)*q))/2>.32*span)}if(hit){arms++;if(g0===135||g0===225)left++}}
     /* plama albo brzeg cienia zaciemniają też górę i dół kółka, a krzyżyk zostawia je czyste */
     let gap=0;if(arms>=3)for(const g of[80,90,100,260,270,280]){const t=g*Math.PI/180,c=Math.cos(t),q=Math.sin(t);if([4.1,4.6].every(rr=>paper-S(cx+rr*c,cy+rr*q)>.32*span))gap++}
-    ringMin=Math.min(ringMin,(paper-edge)/span);return{q:d/n,m:(paper-m/n)/span,st,hz,cov:cov/16,arms,x:left===2&&arms>=3&&!gap}});
+    /* cokolwiek ciemnego daleko poza kółkiem (skreślenie, krzyżyk) w odróżnieniu od niedbałego zamalowania tuż przy obwodzie */
+    let thin=false;if(quest===true&&d/n>=.7)for(const rr of[4.2,4.7,5.3])for(let g=42;g<=318&&!thin;g+=3){const t=g*Math.PI/180;if(paper-S(cx+rr*Math.cos(t),cy+rr*Math.sin(t))>LINE*span)thin=true}
+    ringMin=Math.min(ringMin,(paper-edge)/span);return{thin,q:d/n,m:(paper-m/n)/span,st,hz,cov:cov/16,arms,x:left===2&&arms>=3&&!gap}});
   // rozmyte zdjęcie: kreska jest blada, więc porównujemy lewą stronę zamalowanego kółka z pozostałymi w rzędzie
   if(quest===true){const h=f.map(a=>a.hz).sort((p,q)=>p-q)[1];f.forEach(a=>{if(a.q>=.55&&a.hz-h>SOFT)a.st+=2})}
   return{f,ringMin,off:bo};
@@ -207,16 +209,20 @@ function loneMark(f){
 }
 function judge(row,ref,calm){
   const{f,ringMin}=row,base=Math.min(...f.map(a=>a.m)),full=[],part=[],one=loneMark(f);
-  const whole=i=>{const a=f[i];return i===one&&a.q>=.45&&a.cov>=.9&&a.m>=Math.max(.32,.52*ref)};
+  const whole=i=>{const a=f[i];return i===one&&a.q>=.45&&a.cov>=.9&&a.m>=Math.max(.3,.4*ref)};
   f.forEach((a,i)=>{const solid=whole(i);if(a.q>=.55||solid)full.push(i);
     if(!solid&&(a.q>=.55?a.q<.74||a.m<.5:a.q>=.06||a.m-base>.09||a.m>.24))part.push(i)});
   const why=ringMin<.05?"lost":full.length>1?"multi":part.length?"faint":f.some(a=>a.st>=2)?"stray":full.length?"ok":"blank";
+  /* jedyne zamalowanie w rzędzie, jasne i niedbałe (nie pełna czarna plama, pod którą mogłaby ginąć kreska): bez kresek daleko i bez lewego „ogona” */
+  if(why==="stray"&&calm!==undefined&&one>=0&&full.length===1&&!part.length){const a=f[one];if(a.q>=.74&&a.q<.95&&a.m>=.5&&a.m<.75&&a.cov>=.9&&!a.thin&&!a.x&&a.st===2&&a.hz<SOFT)return{pick:one,why:"ok",doubt:false,off:row.off,f}}
   /* poprawka ucznia (instrukcja na karcie): skreślone dużym X nie liczy się, liczy się jedno czyste, pełne zamalowanie */
   if(calm&&why!=="ok"&&ringMin>=.05&&f.some(a=>a.x)){
     const rest=f.map((a,i)=>i).filter(i=>!f[i].x),marked=rest.filter(i=>f[i].q>=.06||f[i].m>.24),a=f[marked[0]];
     if(marked.length===1&&a.st<2&&rest.every(i=>f[i].arms<2)&&(a.q>=.74&&a.m>=.5||a.q>=.55&&a.cov>=.9&&a.m>=Math.max(.32,.55*ref)))return{pick:marked[0],why:"ok",doubt:false,fixed:true,off:row.off,f};
   }
-  return{pick:full.length===1?full[0]:-1,why,doubt:why!=="ok"&&why!=="blank",off:row.off,f};
+  /* propozycja dla nauczyciela (nigdy nie zapisuje się sama): kółko z wyraźnie największą ilością farby */
+  let guess=-1;if(why!=="ok"&&why!=="blank"&&why!=="lost"){const o=[0,1,2].slice(0,f.length).sort((i,j)=>f[j].m-f[i].m);if(f[o[0]].m>=.25&&f[o[0]].m>=1.6*f[o[1]].m)guess=o[0]}
+  return{pick:full.length===1?full[0]:-1,why,doubt:why!=="ok"&&why!=="blank",guess,off:row.off,f};
 }
 function crop(S,W,x0,y0,w,h,k){const o=new Uint8ClampedArray(w*k*h*k);for(let j=0;j<h*k;j++)for(let i=0;i<w*k;i++){const[a,b]=W(x0+i/k,y0+j/k);o[j*w*k+i]=S(a,b)}return{w:w*k,h:h*k,d:o}}
 function readBubbles(S,R,p){
@@ -234,7 +240,7 @@ function readBubbles(S,R,p){
   o.forEach((x,i)=>{if(x.why!=="ok")crops["o"+i]=crop(S,W,133,L.orows[i].by-7.5,65,11,4)});
   if(!sure||!number)crops.num=crop(S,W,100,34,98,19,4);
   const all=[t,u,...a,...o],vis=all.filter(x=>x.why!=="lost").length/all.length; // jaka część rzędów kółek jest na swoim miejscu
-  return{seen:vis,number,numberDoubt:!sure||!number,answers:a.map(x=>x.pick),why:a.map(x=>x.why),doubt:a.map(x=>x.doubt),open:o.map(x=>x.why==="ok"?x.pick/2:null),owhy:o.map(x=>x.why),crops};
+  return{seen:vis,number,numberDoubt:!sure||!number,answers:a.map(x=>x.pick),why:a.map(x=>x.why),doubt:a.map(x=>x.doubt),guess:a.map(x=>x.guess??-1),open:o.map(x=>x.why==="ok"?x.pick/2:null),owhy:o.map(x=>x.why),crops};
 }
 /* Jedyna decyzja „czy wolno zapisać bez pytania nauczyciela” – używana przez aplikację i testy.
    review: powody, dla których człowiek musi spojrzeć na kartkę. Pusta lista = pewny odczyt. */
