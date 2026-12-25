@@ -46,3 +46,6 @@ Do zrobienia: włączyć Pages i przejść próbę na prawdziwym telefonie i wyd
 
 ## 10. Nowe logo
 Spośród ośmiu propozycji wybrane: sam napis „kartkówka 2.0”, bez łzy. Zastąpiło ikonę z uczniem.
+
+## 11. Krótsze komunikaty
+Dymki znikają szybciej (2,5 s, z „Cofnij” 6 s) i zamykają się po dotknięciu.
