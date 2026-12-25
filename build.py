@@ -18,7 +18,7 @@ def ix(l,v):
 def common(q):
     r=q.get('ref') or {};f=q.get('family') or q['id']
     return [q['id'],0 if f==q['id'] else f,ix(topics,q['topic']),ix(subs,q.get('sub') or ''),0 if q['level']=='B1' else 1,q['q'],q.get('hint') or '',[r.get('part'),r.get('ex'),r.get('page')] if r else 0]
-closed=load('bank.json');open_=load('open.json');OT=['polish_phrase','verb_form','translation']
+closed=load('bank.json')+load('matura.json');open_=load('open.json')+load('matura_open.json');OT=['polish_phrase','verb_form','translation']
 for q in closed: assert len(q['wrong'])==2,q['id']
 bank={'c':[common(q)+[q['correct'],*q['wrong']] for q in closed],'o':[common(q)+[OT.index(q['type']),q['answers']] for q in open_]}
 bank={'t':topics,'s':subs,**bank}

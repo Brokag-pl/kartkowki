@@ -33,7 +33,8 @@ def job(a):
         for j,(kd,an) in enumerate(T):
             w=r['why'][j];e='pewne' if w=='ok' else 'puste (do potwierdzenia)' if w=='blank' else 'do decyzji';res[(kd,e)]+=1
             if w=='ok' and kd in('full','half','dot','tick','cross','faint') and r['answers'][j]!=an:res['CICHY BŁĄD']+=1;bad.append((seed,i,j,kd))
-            if w=='ok' and kd in('two','crossed_out','blank','outside_ring'):res['CICHE ZGADYWANIE '+kd]+=1;bad.append((seed,i,j,kd))
+            if w=='ok' and kd=='crossed_out' and r['answers'][j]!=(an+1)%3:res['CICHY BŁĄD']+=1;bad.append((seed,i,j,kd))
+            if w=='ok' and kd in('two','blank','outside_ring'):res['CICHE ZGADYWANIE '+kd]+=1;bad.append((seed,i,j,kd))
             if w=='ok' and kd=='erased' and r['answers'][j]!=(an+1)%3:res['CICHY BŁĄD']+=1
     d.close();return res,bad
 if __name__=='__main__':

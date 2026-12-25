@@ -49,3 +49,15 @@ Spośród ośmiu propozycji wybrane: sam napis „kartkówka 2.0”, bez łzy. Z
 
 ## 11. Krótsze komunikaty
 Dymki znikają szybciej (2,5 s, z „Cofnij” 6 s) i zamykają się po dotknięciu.
+
+## 12. Moduły maturalne
+Do bazy doszły unity 1–14 dla poziomu podstawowego i rozszerzonego: 426 zadań zamkniętych
+i 153 otwarte. Zdania napisane od nowa, układ unitów według Oxford Matura Trainer.
+Automatyczne porównanie nie znalazło ciągu 7 słów wspólnego z książkami.
+
+## 13. Pierwsze prawdziwe wydruki i poprawianie pomyłek
+Na zdjęciach prawdziwych kartek aplikacja pytała zbyt często (nawet o około 18 miejsc na kartce).
+Po zmianie progów zostają zwykle 0–3 miejsca: podwójne zaznaczenia, bardzo blade ślady i kreski
+poza kółkiem. Pomyłkę można teraz poprawić: duży X na złym kółku i zamalowane właściwe.
+Testy wyłapały, że cień i plama mogą udawać X, więc warunek zaostrzono. Skutek: w symulacji
+tylko około połowy poprawek przechodzi bez pytania, o resztę aplikacja pyta.

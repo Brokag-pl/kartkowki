@@ -48,7 +48,42 @@ window.addEventListener("storage",e=>{if(!e.key||e.key.startsWith(PRE)){loadAll(
 /* ================= baza zadań ================= */
 const TN={"present and past tenses":"Czasy teraźniejsze i przeszłe","present perfect":"Present Perfect","future forms":"Czasy przyszłe","conditionals":"Tryby warunkowe","passive":"Strona bierna","reported speech":"Mowa zależna","modals + perfect infinitive":"Czasowniki modalne o przeszłości","auxiliaries & questions":"Czasowniki modalne, posiłkowe i pytania","infinitive/gerund":"Bezokolicznik i forma -ing","unreal past & wishes":"I wish / nierealna przeszłość","time clauses":"Zdania czasowe","articles":"Przedimki","prepositions":"Przyimki","phrasal verbs":"Phrasal verbs"};
 const SN={"other phrasal verbs":"inne phrasal verbs","after verbs & adjectives":"po czasownikach i przymiotnikach","time":"czas","place, movement & set phrases":"miejsce, ruch i stałe zwroty","question tags":"question tags (…, isn't it?)","so / neither & short answers":"so / neither i krótkie odpowiedzi","question word order":"szyk pytania","zero article":"bez przedimka","one & possessives":"one i zaimki dzierżawcze","special passive constructions":"szczególne konstrukcje bierne","reported commands & requests":"polecenia i prośby","reported statements":"zdania oznajmujące","reported questions":"pytania","reporting verbs":"czasowniki wprowadzające","time conjunctions":"spójniki czasu","-ing after prepositions & expressions":"-ing po przyimkach i zwrotach","shall / will you (offers, requests)":"shall / will you (propozycje, prośby)"};
-const tName=t=>TN[t]||t||"Inne",sName=s=>SN[s]||s||"Bez poddziału",OT0=OTYPES;
+/* matura: działy „PP01”…„PR14” = unity repetytoriów; gramatyka unitu to istniejące poddziały bazy */
+const UNITS={PP:["Człowiek","Dom","Szkoła","Praca","Życie rodzinne i towarzyskie","Żywienie","Zakupy i usługi","Podróżowanie i turystyka","Kultura","Sport","Zdrowie","Nauka i technika","Świat przyrody","Państwo i społeczeństwo"]};UNITS.PR=UNITS.PP;
+const SRCN={PP:"Matura podstawowa",PR:"Matura rozszerzona"};
+const unitOf=t=>/^P[PR]\d\d$/.test(t)?{b:t.slice(0,2),u:+t.slice(2)}:null;
+const K_PT="present and past tenses|",K_PF="present perfect|",K_FU="future forms|",K_CO="conditionals|",K_PA="passive|",K_RS="reported speech|",K_MP="modals + perfect infinitive|",K_AX="auxiliaries & questions|",K_IG="infinitive/gerund|",K_UW="unreal past & wishes|",K_TC="time clauses|",K_AR="articles|",K_PR="prepositions|",K_PV="phrasal verbs|";
+const UG={PP:[
+ [K_PT+"Present Simple",K_PT+"Present Continuous",K_AR+"a / an",K_AR+"the",K_AR+"zero article"],
+ [K_PF+"Present Perfect",K_PF+"Present Perfect Continuous",K_PF+"for / since",K_AR+"one & possessives"],
+ [K_PT+"Past Simple",K_PT+"Past Continuous",K_PT+"Past Perfect",K_IG+"remember / stop / used to"],
+ [K_PT+"Present Simple",K_PT+"Present Continuous",K_PT+"Past Simple",K_PF+"Present Perfect",K_AX+"must / have to / needn't"],
+ [K_FU+"will",K_FU+"be going to",K_FU+"Present Continuous (future)",K_PR+"time",K_PR+"place, movement & set phrases"],
+ [K_IG+"verb + -ing",K_IG+"verb + to-infinitive",K_IG+"bare infinitive",K_IG+"-ing after prepositions & expressions"],
+ [K_PA+"Present Simple Passive",K_PA+"Past Simple Passive",K_PA+"Future & Modal Passive",K_AX+"have something done"],
+ [K_CO+"zero conditional",K_CO+"first conditional",K_CO+"second conditional"],
+ [K_AX+"question word order",K_AX+"can / could / be able to",K_AX+"must / have to / needn't"],
+ [K_PR+"after verbs & adjectives",K_PV+"take, run, go & come"],
+ [K_RS+"reported statements",K_RS+"reported questions",K_RS+"reported commands & requests"],
+ [K_AX+"there is / it is",K_PR+"after verbs & adjectives",K_PV+"turn, call & break"],
+ [K_MP+"might / could / would have",K_MP+"must have / can't have",K_AX+"there is / it is"],
+ [K_AX+"question tags",K_AX+"so / neither & short answers",K_TC+"time conjunctions"]],
+PR:[
+ [K_PT+"Past Simple",K_PT+"Past Continuous",K_PT+"Past Perfect",K_PT+"Past Perfect Continuous",K_IG+"remember / stop / used to"],
+ [K_PF+"Present Perfect",K_PF+"Present Perfect Continuous",K_PF+"for / since",K_FU+"Future Perfect"],
+ [K_UW+"it's time / would rather / as if",K_PR+"after verbs & adjectives"],
+ [K_AX+"have something done",K_PA+"special passive constructions"],
+ [K_IG+"verb + -ing",K_IG+"verb + to-infinitive",K_IG+"-ing after prepositions & expressions",K_PV+"give, put & make"],
+ [K_RS+"reporting verbs",K_RS+"reported statements",K_RS+"reported commands & requests"],
+ [K_PR+"after verbs & adjectives",K_PV+"give, put & make"],
+ [K_PV+"look, keep & get",K_PV+"take, run, go & come",K_PR+"place, movement & set phrases"],
+ [K_FU+"Future Continuous",K_FU+"Future Perfect",K_TC+"time clause + Present Simple"],
+ [K_CO+"mixed conditionals",K_CO+"third conditional",K_PV+"turn, call & break"],
+ [K_UW+"wish + past (present situation)",K_UW+"wish + past perfect (past regret)",K_UW+"wish + would",K_UW+"it's time / would rather / as if",K_PV+"other phrasal verbs"],
+ [K_MP+"must have / can't have",K_MP+"should have",K_MP+"needn't have",K_MP+"might / could / would have"],
+ [K_PA+"special passive constructions",K_PA+"Perfect Passive",K_PA+"Continuous Passive",K_PA+"Future & Modal Passive"],
+ [K_TC+"time clause + Present Perfect",K_RS+"reporting verbs",K_AR+"the"]]};
+const tName=t=>{const m=unitOf(t);return m?`Unit ${m.u} · ${UNITS[m.b][m.u-1]}`:TN[t]||t||"Inne"},sName=s=>SN[s]||s||"Bez poddziału",OT0=OTYPES;
 let BK=null,QC=null,RAW=null,locked=false;
 /* Baza w wersji internetowej jest zaszyfrowana (gzip + AES-GCM, klucz z hasła przez PBKDF2). Po odblokowaniu klucz zostaje na urządzeniu. */
 const BOX=()=>JSON.parse($("bank").textContent);
@@ -71,7 +106,7 @@ function bank(){ // dopiero przy pierwszym użyciu – start aplikacji nie czeka
 const fixTr=q=>q.open&&q.type==="translation"&&!/^[„"]/.test(q.q)?{...q,q:`„${q.q}”`}:q;
 function allQ(){if(!QC){QC=new Map();const b=bank();for(const k in b)QC.set(k,fixTr(b[k]));for(const k in D.own)QC.set(k,D.own[k])}return QC}
 const isHid=id=>!!(D.hid[id]&&D.hid[id].h),live=()=>[...allQ().values()].filter(q=>!isHid(q.id));
-const refT=q=>{const r=q.ref;return typeof r==="object"&&r?`Thomson–Martinet, Exercises ${r.part}, ćw. ${r.ex}, s. ${r.page} pliku PDF`:r?String(r):"własne zadanie"};
+const refT=q=>{const r=q.ref;if(r&&UNITS[r.part])return`Oxford Matura Trainer, poziom ${r.part==="PP"?"podstawowy":"rozszerzony"}, unit ${r.ex} (${UNITS[r.part][r.ex-1]}), od s. ${r.page}; zdanie własne`;return typeof r==="object"&&r?`Thomson–Martinet, Exercises ${r.part}, ćw. ${r.ex}, s. ${r.page} pliku PDF`:r?String(r):"własne zadanie"};
 function saveQ(q){D.own[q.id]={...q,t:Date.now()};QC=null;return put("own",D.own)}
 function hide(ids,h){ids.forEach(id=>D.hid[id]={h,t:Date.now()});return put("hid",D.hid)}
 function topicTree(qs){const m=new Map();for(const q of qs){if(!m.has(q.topic))m.set(q.topic,new Map());const s=m.get(q.topic);s.set(q.sub||"",(s.get(q.sub||"")||0)+1)}
@@ -89,7 +124,8 @@ const COMBOS=[[10,5],[5,5],[20,0],[10,0],[5,0]];
 const quizzes=()=>Object.values(D.quiz).sort((a,b)=>b.t-a.t),nextNum=()=>{const n=Object.values(D.quiz).reduce((m,q)=>Math.max(m,q.num),0)+1;return n>1023?1:n};
 function usage(){const m=new Map();for(const q of Object.values(D.quiz))for(const x of[...q.closed,...q.open]){m.set(x.id,(m.get(x.id)||0)+1);m.set("f:"+x.family,(m.get("f:"+x.family)||0)+1)}return m}
 const shuf=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
-const headKind=q=>["for / since","time conjunctions"].includes(q.sub)?"W":["present and past tenses","present perfect","future forms"].includes(q.topic)?"T":q.topic==="conditionals"?"C":["articles","prepositions","phrasal verbs"].includes(q.topic)||!TN[q.topic]?"W":"F";
+const headKind=q=>unitOf(q.topic)&&q.sub==="Minidialogi"?"M":["for / since","time conjunctions"].includes(q.sub)?"W":["present and past tenses","present perfect","future forms"].includes(q.topic)?"T":q.topic==="conditionals"?"C":["articles","prepositions","phrasal verbs"].includes(q.topic)||!TN[q.topic]?"W":"F";
+
 const fits=q=>q.open?!!fitOpen(q.q):!!fitQ(q.q)&&["A","B","C"].every(l=>[q.correct,...q.wrong].every(o=>fitO(l+") "+o)));
 /* wybiera n zadań: najpierw nieużywane, po równo z poddziałów, nigdy dwóch z jednej rodziny */
 function draw(pool,n,use,fam,avoid){
@@ -114,15 +150,15 @@ function compose(p,avoid=new Set()){
   if(p.o&&open.length<5&&p.fill){const more=live().filter(q=>q.open&&fits(q)&&(p.level==="mix"||p.setId||q.level===p.level)),a=draw(more,5-open.length,use,fam,avoid);extra=a.length;open=open.concat(a)}
   const closed=draw(pool.filter(q=>!q.open),p.n,use,fam,avoid);
   if(closed.length<p.n||(p.o&&open.length<5))return{err:{c:closed.length,o:open.length}};
-  let kinds=closed.map(headKind);const cnt=()=>["T","C","F","W"].map(k=>[k,kinds.filter(x=>x===k).length]).filter(x=>x[1]);
-  if(cnt().length>3)kinds=kinds.map(k=>k==="C"?"F":k);
+  let kinds=closed.map(headKind);const cnt=()=>["T","C","F","W","M"].map(k=>[k,kinds.filter(x=>x===k).length]).filter(x=>x[1]);
+  for(const[a,b]of[["C","F"],["T","F"],["F","W"]])if(cnt().length>3)kinds=kinds.map(k=>k===a?b:k);
   const G=cnt(),C=G.flatMap(([k])=>closed.filter((_,i)=>kinds[i]===k)),O=OTYPES.flatMap(t=>open.filter(q=>q.type===t)),g=[0,1,2].map(i=>G[i]?G[i][1]:0),oc=p.o?OTYPES.map(t=>O.filter(q=>q.type===t).length):null;
   const ver=()=>{const c=[],o=[];let b=0;for(const k of g){for(const i of shuf(Array.from({length:k},(_,j)=>b+j)))c.push([i,shuf([0,1,2])]);b+=k}b=0;for(const k of oc||[]){o.push(...shuf(Array.from({length:k},(_,j)=>b+j)));b+=k}return{c,o}};
   const balance=v=>{const k=[0,0,0];v.c.forEach(x=>k[x[1].indexOf(0)]++);return Math.max(...k)-Math.min(...k)<=Math.max(2,p.n/5)};
   const mk=()=>{let v;for(let i=0;i<50;i++){v=ver();if(balance(v))break}return v},v0=mk();let v1=mk();
   for(let i=0;i<50&&v1.c.filter((x,j)=>x[1].indexOf(0)===v0.c[j][1].indexOf(0)).length>p.n*.45;i++)v1=mk();
   let uid;do uid=Math.floor(Math.random()*256);while(D.quiz[p.num+"-"+uid]);
-  return{id:p.num+"-"+uid,num:p.num,uid,t:Date.now(),title:p.title.trim()||"Kartkówka",level:p.setId?(l=>l.size>1?"mix":[...l][0])(new Set([...C,...O].map(q=>q.level))):p.level,ex:p.ex,g,o:oc,heads:G.map(([k])=>HEADC[k]),closed:C.map(strip),open:O.map(strip),v:[v0,v1],extra};
+  return{id:p.num+"-"+uid,num:p.num,uid,t:Date.now(),title:p.title.trim()||"Kartkówka",level:p.setId?(l=>l.size>1?"mix":[...l][0])(new Set([...C,...O].map(q=>q.level))):p.level,ex:p.ex,g,o:oc,ox:O.some(q=>q.sub==="Transformacje i słowotwórstwo"),heads:G.map(([k])=>HEADC[k]),closed:C.map(strip),open:O.map(strip),v:[v0,v1],extra};
 }
 function keepQuiz(Q){if(D.quiz[Q.id])return true;Q.t=Date.now();D.quiz[Q.id]=Q;return saveQuiz(Q)} // od druku kartkówka jest zamrożona
 const quizOf=p=>Object.values(D.quiz).find(q=>q.num===p.num&&q.uid===p.uid&&same(payloadOf(q,p.ver).key,p.key))||null;
@@ -182,11 +218,24 @@ SC.prep=()=>{const p=prep(),sets=Object.values(D.sets).sort((a,b)=>b.t-a.t),used
   <label class="f">Tytuł na kartce<input type="text" maxlength="70" value="${esc(p.title)}"${inp(v=>p.title=v)}></label>
   ${quizzes().length?btn("Wcześniejsze kartkówki","undo",()=>go("old")):""}
   <div class="stick">${btn(p.setId?"Dalej: podgląd":"Dalej: wybór działów","nx",()=>{const b=badChar(p.title);if(b)return info("Zmień tytuł",`Znaku „${esc(b)}” nie da się wydrukować.`);p.setId?tryCompose():go("topics")},"p")}</div></div>`};
-SC.topics=()=>{const p=prep(),lv=live().filter(q=>p.level==="mix"||q.level===p.level).filter(fits),tree=topicTree(lv),S=new Set(p.subs),pool=poolFor(p),c=famCount(pool.filter(q=>!q.open)),o=famCount(pool.filter(q=>q.open));
+const bookSeg=p=>seg(["Gramatyka","Matura podst.","Matura rozsz."],["","PP","PR"].indexOf(p.book||""),i=>{const b=["","PP","PR"][i];if(b===(p.book||""))return;p.book=b;p.subs=[];if(b)p.level=b==="PP"?"B1":"B2";openT.clear();redo()},"","Skąd zadania");
+function maturaTopics(p,book){
+  p.level=book==="PP"?"B1":"B2";
+  const lv=live().filter(q=>q.level===p.level).filter(fits),cnt=new Map();for(const q of lv){const k=q.topic+"|"+(q.sub||"");cnt.set(k,(cnt.get(k)||0)+1)}
+  const S=new Set(p.subs),pool=poolFor(p),c=famCount(pool.filter(q=>!q.open)),o=famCount(pool.filter(q=>q.open)),setS=()=>{p.subs=[...S];redo()};
+  const T=UNITS[book].map((name,i)=>{const t=book+String(i+1).padStart(2,"0"),own=["Słownictwo","Minidialogi","Tłumaczenie fragmentów","Transformacje i słowotwórstwo"].map(s=>[t+"|"+s,s]),gr=UG[book][i].map(k=>[k,"Gramatyka: "+sName(k.split("|")[1])]);
+    const L=[...own,...gr].filter(x=>cnt.get(x[0])),ks=L.map(x=>x[0]),n=ks.filter(k=>S.has(k)).length,op=openT.has(t),title=`Unit ${i+1} · ${name}`;
+    return`<div class="top">${opt("ck",n===ks.length?1:n?2:0,esc(title),n&&n<ks.length?`wybrano ${n} z ${ks.length}`:"",String(ks.reduce((a,k)=>a+cnt.get(k),0)),()=>{ks.forEach(k=>n===ks.length?S.delete(k):S.add(k));setS()})}${btn("",op?"x":"dn",()=>{op?openT.delete(t):openT.add(t);redo()},"",`aria-expanded="${op}" aria-label="${op?"Zwiń":"Pokaż szczegóły"}: ${esc(title)}"`)}</div>${op?`<div class="subs">${L.map(([k,label])=>opt("ck",S.has(k),esc(label),"",String(cnt.get(k)),()=>{S.has(k)?S.delete(k):S.add(k);setS()})).join("")}</div>`:""}`}).join("");
+  return`${bar("Przygotuj kartkówkę")}<div class="bd" style="gap:9px"><div><div class="step">Krok 2 z 3</div><h2>Który unit?</h2><small>Zaznacz unit. Strzałka po prawej pozwala wybrać np. tylko słownictwo.</small></div>${bookSeg(p)}
+  ${btn("Odznacz wszystko","x",()=>{S.clear();setS()})}${T}
+  <div class="stick"><p>Zadań do wyboru: <b>${c}</b> zamkniętych${p.o?` i <b>${o}</b> otwartych`:""}.</p>${btn("Dalej: podgląd","nx",()=>tryCompose(),"p")}</div></div>`;
+}
+SC.topics=()=>{const p=prep(),book=p.book||"";if(book)return maturaTopics(p,book);
+  const lv=live().filter(q=>!unitOf(q.topic)&&(p.level==="mix"||q.level===p.level)).filter(fits),tree=topicTree(lv),S=new Set(p.subs),pool=poolFor(p),c=famCount(pool.filter(q=>!q.open)),o=famCount(pool.filter(q=>q.open));
   const setS=()=>{p.subs=[...S];redo()},T=tree.map(([t,m])=>{const ks=[...m.keys()].map(s=>t+"|"+s),n=ks.filter(k=>S.has(k)).length,op=openT.has(t),sum=[...m.values()].reduce((a,b)=>a+b,0);
     return`<div class="top">${opt("ck",n===ks.length?1:n?2:0,esc(tName(t)),n&&n<ks.length?`wybrano ${n} z ${ks.length}`:"",String(sum),()=>{ks.forEach(k=>n===ks.length?S.delete(k):S.add(k));setS()})}${btn("",op?"x":"dn",()=>{op?openT.delete(t):openT.add(t);redo()},"",`aria-expanded="${op}" aria-label="${op?"Zwiń":"Pokaż szczegóły"}: ${esc(tName(t))}"`)}</div>${op?`<div class="subs">${[...m].sort((a,b)=>sName(a[0]).localeCompare(sName(b[0]))).map(([s,k])=>opt("ck",S.has(t+"|"+s),esc(sName(s)),"",String(k),()=>{const x=t+"|"+s;S.has(x)?S.delete(x):S.add(x);setS()})).join("")}</div>`:""}`}).join("");
   const nt=tree.filter(([t,m])=>[...m.keys()].some(s=>S.has(t+"|"+s))).length;
-  return`${bar("Przygotuj kartkówkę")}<div class="bd" style="gap:9px"><div><div class="step">Krok 2 z 3</div><h2>Co ma być na kartkówce?</h2><small>Strzałka po prawej pokazuje poszczególne czasy i zagadnienia.</small></div>
+  return`${bar("Przygotuj kartkówkę")}<div class="bd" style="gap:9px"><div><div class="step">Krok 2 z 3</div><h2>Co ma być na kartkówce?</h2><small>Strzałka po prawej pokazuje poszczególne czasy i zagadnienia.</small></div>${bookSeg(p)}
   <div class="two">${btn("Zaznacz wszystko","ok",()=>{tree.forEach(([t,m])=>m.forEach((_,s)=>S.add(t+"|"+s)));setS()})}${btn("Odznacz wszystko","x",()=>{S.clear();setS()})}</div>${T}
   <div class="stick"><p>Działy: <b>${nt}</b>. Zadań do wyboru: <b>${c}</b> zamkniętych${p.o?` i <b>${o}</b> otwartych`:""}.</p>${btn("Dalej: podgląd","nx",()=>tryCompose(),"p")}</div></div>`};
 async function tryCompose(avoid,rep){
@@ -194,7 +243,7 @@ async function tryCompose(avoid,rep){
   if(Q.err){const few=Q.err.c<p.n,h=`<p>${few?`Potrzeba ${p.n} zadań zamkniętych z różnych rodzin, a jest ${Q.err.c}. `:""}${p.o&&Q.err.o<5?`Potrzeba 5 zadań otwartych, a jest ${Q.err.o}.`:""}</p>`;
     const r=await dialog("Za mało zadań",h,[...(few?[]:[["Dobierz otwarte z innych działów","plus",1,"p"]]),[p.setId?"Wróć i zmień zestaw":"Wróć i wybierz więcej","back",0]]);
     if(!r)return;p.fill=true;Q=compose(p,avoid);if(Q.err)return info("Nadal za mało zadań","Wybierz więcej działów albo kartkę bez zadań otwartych.")}
-  D.set.prep={level:p.level,n:p.n,o:p.o,ex:p.ex,subs:p.subs,title:p.title};saveSet();draft=Q;go("ready",{id:Q.id},rep);
+  D.set.prep={book:p.book||"",level:p.level,n:p.n,o:p.o,ex:p.ex,subs:p.subs,title:p.title};saveSet();draft=Q;go("ready",{id:Q.id},rep);
 }
 const getQ=id=>D.quiz[id]||(draft&&draft.id===id?draft:null),gone=()=>{setTimeout(()=>go("home",{},true));return'<div class="bd"></div>'};
 SC.ready=a=>{const Q=getQ(a.id);if(!Q)return gone();const kept=!!D.quiz[Q.id];
@@ -448,7 +497,7 @@ SC.help=a=>{const d=(t,l,x="")=>`<details class="box"${x}><summary>${t}</summary
   ${d("Za ciemno albo obraz jest nieostry",["Zapal światło albo dotknij „Włącz latarkę”.","Odsuń się od lampy, jeśli kartka się błyszczy.","Przetrzyj obiektyw. Trzymaj telefon około 25–30 cm nad kartką."])}
   ${d("Aplikacja nie widzi kartki",["Muszą być widoczne wszystkie 4 czarne kwadraty w rogach.","Pokazuj jedną kartkę naraz. Rozetnij arkusz A4 na pół.","Połóż kartkę na gładkim, jednobarwnym blacie. Obrus w kratkę i klawiatura przeszkadzają.","Na białym stole połóż pod spód coś ciemniejszego.","Drukuj w skali 100%, na białym papierze."])}
   ${d("Uczeń zamalował ramkę",["Kod jest powtórzony na czterech bokach. Zwykle wystarczy jeden czytelny bok.","Gdy zamalowane są wszystkie: „Nie czyta?”, potem „Ramka zniszczona” i wybierz test oraz wersję A lub B."])}
-  ${d("Krzyżyki, dwa kółka, wymazane odpowiedzi",["Aplikacja nie zgaduje. Pokaże wycinek kartki i poprosi o decyzję.","Puste zadania wymieni i poprosi o potwierdzenie.","Każdą odpowiedź, punkty, numer ucznia i wersję można później zmienić: Wyniki, lista, uczeń, „Popraw”."])}
+  ${d("Krzyżyki, dwa kółka, wymazane odpowiedzi",["Pomyłka na kartce: uczeń stawia duży X przez zamalowane kółko, tak żeby wystawał poza nie, i zamalowuje inne. Wyraźną poprawkę aplikacja przyjmie sama.","Aplikacja nie zgaduje. Pokaże wycinek kartki i poprosi o decyzję.","Puste zadania wymieni i poprosi o potwierdzenie.","Każdą odpowiedź, punkty, numer ucznia i wersję można później zmienić: Wyniki, lista, uczeń, „Popraw”."])}
   ${d("Zły numer ucznia albo pomyłka",["Otwórz Wyniki, listę i ucznia. Wybierz „Popraw numer, wersję lub punkty”.","Po usunięciu przez 6 sekund działa przycisk „Cofnij”."])}
   ${d("Hasło do bazy",["Hasło wpisuje się raz na każdym urządzeniu. Zaznacz „Pokaż hasło”, żeby zobaczyć litery.","Wielkość liter nie ma znaczenia. Słowa oddziel spacją albo myślnikiem.","Aplikacja znów pyta o hasło? Pewnie wyczyszczono dane przeglądarki. Wpisz hasło, potem wczytaj kopię zapasową."])}
   ${d("Kopia zapasowa i drugi telefon lub komputer",["Ustawienia, „Zapisz kopię do pliku”. Wyślij plik do siebie, na przykład mailem.","Na drugim urządzeniu: Ustawienia, „Wczytaj kopię z pliku”. Nic nie zginie, dane się połączą.","Zrób kopię po każdym większym sprawdzaniu. Wyczyszczenie danych Chrome usuwa wyniki."])}

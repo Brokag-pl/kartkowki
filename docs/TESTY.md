@@ -47,7 +47,7 @@ Zdjęcia były celowo bardzo trudne, więc odsetka pytań i nieodczytanych karte
 
 ## Czego NIE sprawdzono
 
-- prawdziwego telefonu z Androidem: aparatu, ostrości, latarki, dźwięku, wibracji i szybkości,
+- prawdziwego telefonu z Androidem (w dniu pierwszego raportu): aparatu, ostrości, latarki, dźwięku, wibracji i szybkości,
 - prawdziwej drukarki, papieru i cięcia kartek,
 - prawdziwego pisma i zamalowań uczniów,
 - pracy z prawdziwą nauczycielką lub nauczycielem.
@@ -55,3 +55,19 @@ Zdjęcia były celowo bardzo trudne, więc odsetka pytań i nieodczytanych karte
 **Przed pierwszą oceną na serio:** wydrukować 10–20 kartek, wypełnić je różnymi długopisami i ołówkiem, zeskanować docelowym telefonem i porównać każdy wynik ręcznie.
 
 Liczby szczegółowe: `assets/results.json`. Zadania na obrazkach są wymyślone, nie pochodzą z bazy.
+
+## Po zmianie progów i dodaniu poprawek (25.12.2026)
+
+| Test | Zdjęcia | Ciche błędy |
+|---|---|---|
+| Kampania, te same zdjęcia co wyżej | 8000 | 0 |
+| Kampania, nowe zdjęcia | 6000 | 0 |
+| Celowane przekreślenia | 4200 | 0 |
+
+Po drodze kampania znalazła 3 ciche błędy: cień lub plama udawały duży X na jednym z kilku
+zamalowanych kółek. Warunek poprawki zaostrzono i wszystkie testy powtórzono.
+
+- Czytelnie zamalowany wiersz wymaga decyzji mniej więcej raz na 6 razy (w tych celowo trudnych zdjęciach).
+- Poprawka dużym X przechodzi bez pytania mniej więcej w połowie przypadków.
+- Na 7 zdjęciach prawdziwych wydruków przy rozmiarze 1800 px zostaje 0–3 miejsc na kartkę do sprawdzenia.
+- Poprawiania pomyłek dużym X nie sprawdzono jeszcze na prawdziwym wydruku.

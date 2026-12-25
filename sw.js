@@ -1,5 +1,5 @@
 /* Praca bez internetu: wszystko z pamięci podręcznej, nowa wersja włącza się po zgodzie użytkownika */
-const C="atlas-a2334bcd40",FILES=["./","index.html","manifest.webmanifest","icon-192.png","icon-512.png","icon-maskable-512.png"];
+const C="atlas-10059f6aff",FILES=["./","index.html","manifest.webmanifest","icon-192.png","icon-512.png","icon-maskable-512.png"];
 self.addEventListener("install",e=>e.waitUntil(caches.open(C).then(c=>c.addAll(FILES.map(f=>new Request(f,{cache:"reload"}))))));
 self.addEventListener("activate",e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(n=>n.startsWith("atlas-")&&n!==C).map(n=>caches.delete(n)))).then(()=>self.clients.claim())));
 self.addEventListener("message",e=>{if(e.data==="update")self.skipWaiting()});

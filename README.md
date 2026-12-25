@@ -4,6 +4,12 @@ Aplikacja do układania, drukowania, skanowania i oceniania kartkówek.
 Działa w przeglądarce. Wyniki zostają na urządzeniu użytkownika.
 Baza pytań jest dostępna po podaniu hasła.
 
+Działy: gramatyka (B1/B2) oraz 14 unitów maturalnych na poziomie podstawowym i rozszerzonym
+(słownictwo, minidialogi, fragmenty zdań, transformacje i gramatyka do unitu).
+
+**Pomyłka na kartce:** skreśl zamalowane kółko dużym X, tak żeby wystawał poza nie,
+i zamaluj właściwe. Gdy X nie jest wyraźny, aplikacja zapyta nauczyciela.
+
 **Stan:** działa w testach symulowanych; przed pierwszą oceną sprawdź na wydruku.
 
 ## Pierwsze uruchomienie

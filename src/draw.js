@@ -77,7 +77,10 @@ const HEADC={
   T:{h:"Wybierz właściwy czas",e:"I ___ here since May. @ have lived"},
   C:{h:"Uzupełnij zdanie warunkowe",e:"If it rains, we ___ at home. @ will stay"},
   F:{h:"Wybierz właściwą formę",e:"She wants ___ a doctor. @ to be"},
-  W:{h:"Wybierz wyraz, który pasuje do zdania",e:"She is good ___ maths. @ at"}};
+  W:{h:"Wybierz wyraz, który pasuje do zdania",e:"She is good ___ maths. @ at"},
+  M:{h:"Dokończ minidialog",e:"– Thank you! – ___ @ You're welcome."}};
+/* nagłówek zadań otwartych, gdy wśród nich są parafrazy i słowotwórstwo */
+const HEAD_X={h:"Uzupełnij, używając wyrazu z nawiasu",e:"I'd ___ (RATHER) go. @ rather"};
 const OTYPES=["polish_phrase","verb_form","translation"];
 const HEADO=[
   {h:"Wpisz po angielsku wyrażenie z nawiasu w odpowiedniej formie",e:"She ___ (czytać książkę) now. @ is reading a book"},
@@ -108,8 +111,8 @@ function drawCard(pen,Q,ver,ox,oy,fill){
   pen.text(196,26.5,"AB"[ver],9,{b:1,a:"e"});pen.text(187,26,"wersja",3.8,{a:"e"});
   pen.text(14,32.6,`Test nr ${Q.num}   |   poziom ${Q.level==="mix"?"B1/B2":Q.level}   |   razem ${maxPts(P.n,P.o)} pkt`,3.9);
   pen.text(14,40.5,"Klasa: ..............   Data: .......................",4);
-  pen.text(14,48.6,"Zamaluj jedno kółko:",3.8);pen.circ(54.5,47.3,2.4,{f:"#000"});pen.text(58,48.6,"dobrze",3.8);
-  pen.circ(75.5,47.3,2.4,{s:"#444",sw:.35});pen.line(73.9,45.7,77.1,48.9,.5);pen.line(77.1,45.7,73.9,48.9,.5);pen.text(79,48.6,"źle",3.8);
+  pen.text(14,48.6,"Zamaluj jedno:",3.6);pen.circ(41.5,47.3,2.4,{f:"#000"});
+  pen.text(47,48.6,"Pomyłka?",3.6,B);pen.circ(68,47.3,2.4,{f:"#000"});pen.line(63.8,44.1,72.2,50.5,.8);pen.line(72.2,44.1,63.8,50.5,.8);pen.text(74,48.6,"i zamaluj inne",3.6);
   pen.text(102,31.4,"Twój numer z dziennika",3.9,B);
   [[TENS_Y,4,"dziesiątki",0],[UNIT_Y,10,"jedności",1]].forEach(([y,n,name,u])=>{pen.text(102,y+1.2,name,3.8);
     for(let d=0;d<n;d++){bub(digX(d),y,fill&&fill.number>=0&&(u?fill.number%10:fill.number/10|0)===d);pen.text(digX(d),y-3.7,d,3.8,{a:"m"})}});
@@ -122,7 +125,7 @@ function drawCard(pen,Q,ver,ox,oy,fill){
     if(!r.first)pen.line(14,r.y,196,r.y,.2,"#cccccc");pen.text(20.5,r.c+1.3,k+1+".",3.9,{b:1,a:"e"});lines(22.5,r.c,f.l,f.z);
     it.opts.forEach((t,j)=>{bub(optX(j),r.c,fill&&fill.answers[k]===j);lines(optX(j)+3.5,r.c,fitO("ABC"[j]+") "+t)||["ABC"[j]+") "+t],MINZ)})});
   if(P.o){band(L.band2,"Część 2. Zadania otwarte","5 zadań po 0–2 pkt; pola „Punkty” wypełnia nauczyciel");
-    L.oheads.forEach(o=>head(HEADO[o.t],o));
+    L.oheads.forEach(o=>head(o.t===1&&Q.ox?HEAD_X:HEADO[o.t],o));
     L.orows.forEach((r,i)=>{const q=V.open[i],f=fitOpen(q.q)||{z:MINZ,l:wrap(gapO(q.q),173,MINZ)},b=r.y+L.oh;
       if(!r.first)pen.line(14,r.y,196,r.y,.2,"#cccccc");pen.text(20.5,r.y+5,P.n+i+1+".",3.9,{b:1,a:"e"});f.l.slice(0,2).forEach((t,j)=>pen.text(22.5,r.y+4.8+j*4.2,t,f.z));
       pen.arrow(16,b-3.2,8);pen.line(27,b-1.2,130,b-1.2,.3);pen.rect(134,b-10.45,62,10.2,{r:1.2,f:"#ffffff",s:"#23303d",sw:.4});pen.text(136,r.by,"Punkty:",3.8,B);

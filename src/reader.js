@@ -188,21 +188,48 @@ function bubbles(S,W,y,xs,black,quest){
     if(quest===true){const w=[];for(let g=54;g<=306;g+=6){const t=g*Math.PI/180;if(S(cx+3.65*Math.cos(t),cy+3.45*Math.sin(t))<paper-.42*span)w.push(g)}if(w.length>1&&w[w.length-1]-w[0]>=70)st+=2} // wychodzi poza kółko z dwóch stron
     let hz=0;if(quest){let ln=0;for(let g=quest===true?48:-47;g<=(quest===true?312:227);g+=3){if(quest===2&&g>47&&g<133)continue;const t=g*Math.PI/180,c=Math.cos(t),q=Math.sin(t);if(paper-Math.max(S(cx+3.45*c,cy+3.45*q),S(cx+3.85*c,cy+3.85*q))>LINE*span)ln++}if(ln>=2)st+=2} // cienka kreska wychodząca z kółka = możliwe przekreślenie
     if(quest===true)for(const g0 of[168,180,192]){let v=0;for(let g=g0-9;g<=g0+9;g+=4.5){const t=g*Math.PI/180,c=Math.cos(t),q=Math.sin(t);v+=(paper-Math.max(S(cx+3.5*c,cy+3.5*q),S(cx+3.9*c,cy+3.9*q)))/span/5}hz=Math.max(hz,v)}
-    ringMin=Math.min(ringMin,(paper-edge)/span);return{q:d/n,m:(paper-m/n)/span,st,hz}});
+    let cov=0;for(let k=0;k<16;k++){const c=Math.cos(k*Math.PI/8),q=Math.sin(k*Math.PI/8);if([1,1.35,1.7,2].some(rr=>S(cx+rr*c,cy+rr*q)<paper-.24*span))cov++}
+    /* duży X = skasowane: ramiona wyraźnie poza kółkiem po obu stronach lewej i co najmniej jedno po prawej (po prawej jest też tekst odpowiedzi) */
+    let arms=0,left=0;if(quest===true)for(const g0 of[45,135,225,315]){let hit=false;for(let g=g0-20;g<=g0+20&&!hit;g+=4){const t=g*Math.PI/180,c=Math.cos(t),q=Math.sin(t);hit=[4.1,4.6].every(rr=>paper-(S(cx+rr*c,cy+rr*q)+S(cx+(rr+.2)*c,cy+(rr+.2)*q))/2>.32*span)}if(hit){arms++;if(g0===135||g0===225)left++}}
+    /* plama albo brzeg cienia zaciemniają też górę i dół kółka, a krzyżyk zostawia je czyste */
+    let gap=0;if(arms>=3)for(const g of[80,90,100,260,270,280]){const t=g*Math.PI/180,c=Math.cos(t),q=Math.sin(t);if([4.1,4.6].every(rr=>paper-S(cx+rr*c,cy+rr*q)>.32*span))gap++}
+    ringMin=Math.min(ringMin,(paper-edge)/span);return{q:d/n,m:(paper-m/n)/span,st,hz,cov:cov/16,arms,x:left===2&&arms>=3&&!gap}});
   // rozmyte zdjęcie: kreska jest blada, więc porównujemy lewą stronę zamalowanego kółka z pozostałymi w rzędzie
   if(quest===true){const h=f.map(a=>a.hz).sort((p,q)=>p-q)[1];f.forEach(a=>{if(a.q>=.55&&a.hz-h>SOFT)a.st+=2})}
-  const base=Math.min(...f.map(a=>a.m)),full=[],part=[];
-  f.forEach((a,i)=>{if(a.q>=.55)full.push(i);if(a.q>=.55?a.q<.74||a.m<.5:a.q>=.06||a.m-base>.09||a.m>.24)part.push(i)});
+  return{f,ringMin,off:bo};
+}
+/* Jedyny ślad w rzędzie (reszta kółek zupełnie czysta) może być zamalowany z białym środkiem albo jasno (ołówek),
+   jeśli farba jest dookoła środka i nie jest wyraźnie bledsza niż inne zaznaczenia na tej kartce.
+   Krzyżyk, ptaszek i pół kółka nie obchodzą środka; wymazany ślad jest dużo bledszy od reszty. */
+function loneMark(f){
+  let i=0;f.forEach((a,k)=>{if(a.m>f[i].m)i=k});const base=Math.min(...f.map(a=>a.m));
+  return f.every((a,k)=>k===i||a.q<.03&&a.m-base<.06&&a.m<.12)?i:-1;
+}
+function judge(row,ref,calm){
+  const{f,ringMin}=row,base=Math.min(...f.map(a=>a.m)),full=[],part=[],one=loneMark(f);
+  const whole=i=>{const a=f[i];return i===one&&a.q>=.45&&a.cov>=.9&&a.m>=Math.max(.32,.52*ref)};
+  f.forEach((a,i)=>{const solid=whole(i);if(a.q>=.55||solid)full.push(i);
+    if(!solid&&(a.q>=.55?a.q<.74||a.m<.5:a.q>=.06||a.m-base>.09||a.m>.24))part.push(i)});
   const why=ringMin<.05?"lost":full.length>1?"multi":part.length?"faint":f.some(a=>a.st>=2)?"stray":full.length?"ok":"blank";
-  return{pick:full.length===1?full[0]:-1,why,doubt:why!=="ok"&&why!=="blank",off:bo,f};
+  /* poprawka ucznia (instrukcja na karcie): skreślone dużym X nie liczy się, liczy się jedno czyste, pełne zamalowanie */
+  if(calm&&why!=="ok"&&ringMin>=.05&&f.some(a=>a.x)){
+    const rest=f.map((a,i)=>i).filter(i=>!f[i].x),marked=rest.filter(i=>f[i].q>=.06||f[i].m>.24),a=f[marked[0]];
+    if(marked.length===1&&a.st<2&&rest.every(i=>f[i].arms<2)&&(a.q>=.74&&a.m>=.5||a.q>=.55&&a.cov>=.9&&a.m>=Math.max(.32,.55*ref)))return{pick:marked[0],why:"ok",doubt:false,fixed:true,off:row.off,f};
+  }
+  return{pick:full.length===1?full[0]:-1,why,doubt:why!=="ok"&&why!=="blank",off:row.off,f};
 }
 function crop(S,W,x0,y0,w,h,k){const o=new Uint8ClampedArray(w*k*h*k);for(let j=0;j<h*k;j++)for(let i=0;i<w*k;i++){const[a,b]=W(x0+i/k,y0+j/k);o[j*w*k+i]=S(a,b)}return{w:w*k,h:h*k,d:o}}
 function readBubbles(S,R,p){
   R=trust(R,p);
   const L=layoutOf(p),W=warpBy(S,R),black=[...R].sort((a,b)=>b.good-a.good)[0].blk,seq=(n,f)=>Array.from({length:n},(_,i)=>f(i));
-  const t=bubbles(S,W,TENS_Y,seq(4,digX),black,2),u=bubbles(S,W,UNIT_Y,seq(10,digX),black,2);
+  const T=bubbles(S,W,TENS_Y,seq(4,digX),black,2),U=bubbles(S,W,UNIT_Y,seq(10,digX),black,2),A=L.rows.map(r=>bubbles(S,W,r.c,seq(3,optX),black,true));
+  /* jak ciemno maluje ten uczeń: mediana pojedynczych, pełnych śladów; przy mniej niż czterech ostrożne założenie */
+  const dark=[T,U,...A].flatMap(x=>{const i=loneMark(x.f);return i>=0&&x.f[i].q>=.55?[x.f[i].m]:[]}).sort((a,b)=>a-b),ref=dark.length<4?.85:dark[dark.length>>1];
+  const t=judge(T,ref),u=judge(U,ref);
+  /* na zaszumionym albo ciemnym zdjęciu „ramiona X” pojawiają się też przy pustych kółkach: wtedy o poprawce decyduje nauczyciel */
+  const calm=A.flatMap(x=>x.f).filter(a=>a.q<.03&&a.m<.05&&a.x).length===0;
   const sure=t.why==="ok"&&u.why==="ok",number=sure||(t.pick>=0&&u.pick>=0)?t.pick*10+u.pick:t.why==="blank"&&u.pick>0?u.pick:0;
-  const a=L.rows.map(r=>bubbles(S,W,r.c,seq(3,optX),black,true)),o=L.orows.map(r=>bubbles(S,W,r.by,seq(5,ptX),black,2)),crops={};
+  const a=A.map(x=>judge(x,ref,calm)),o=L.orows.map(r=>judge(bubbles(S,W,r.by,seq(5,ptX),black,2),ref)),crops={};
   a.forEach((x,i)=>{if(x.why!=="ok")crops[i]=crop(S,W,95,L.rows[i].c-4.6,103,9,4)});
   o.forEach((x,i)=>{if(x.why!=="ok")crops["o"+i]=crop(S,W,133,L.orows[i].by-7.5,65,11,4)});
   if(!sure||!number)crops.num=crop(S,W,100,34,98,19,4);
