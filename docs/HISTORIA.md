@@ -129,3 +129,15 @@ Zgłoszenie: poddział powinien stać obok działu, a plik potrzebuje instrukcji
 poddziału zależnego od działu i poziomu), „Przykłady” i „Działy”. Aplikacja wczytuje arkusz
 „Zadania”, a gdy go nie ma, pierwszy. Pliki i wklejane komórki w starej kolejności kolumn
 nadal działają. Sprawdzone w testach i przez zapis w LibreOffice; w prawdziwym Excelu jeszcze nie.
+
+## 22. Wcześniejsze kartkówki
+Zgłoszenie: nauczyciel ma łatwo powtórzyć dawną kartkówkę, nawet gdy nie pamięta numeru i nie ma
+starej kartki. Na ekranie głównym jest teraz „Wcześniejsze kartkówki”: najnowsze na górze, szukanie
+po dziale, dacie, godzinie i klasie (pole „Klasa” przy układaniu, można pominąć, nie drukuje się).
+Numeru testu nie wpisuje się już ręcznie. Na kartce i w wynikach jest data i numer z danego dnia,
+np. „25.12.2026, nr 2”; numer dla skanera siedzi w ramce i nadaje się sam. Plik PDF nazywa się
+np. „2026-12-25 14-30 nr 2 Strona bierna.pdf”. Kartkówki zapisane wcześniej zostają przy „Test nr”
+i drukują się jak dawniej; format ramki się nie zmienił. Ziarno losowania: skoro numeru nie wpisuje
+się ręcznie, dwa urządzenia powtórzą tę samą kartkówkę tylko przy tej samej historii; pewniejsza jest
+kopia zapasowa. Na innym urządzeniu niż to, na którym powstała kartkówka, wyniki pokazują „Test nr”
+z ramki, a nie datę z kartki. Sprawdzone w `test/test_archive.py`; na telefonie i wydruku jeszcze nie.
