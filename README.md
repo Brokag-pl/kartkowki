@@ -12,6 +12,10 @@ i zamaluj właściwe. Gdy X nie jest wyraźny, aplikacja zapyta nauczyciela.
 
 **Stan:** działa w testach symulowanych; przed pierwszą oceną sprawdź na wydruku.
 
+## Ziarno losowania
+„Ustawienia” → „Ziarno losowania”: dowolna liczba lub słowo, które ustala kolejność losowania zadań
+do kartkówek na tym urządzeniu. Puste pole oznacza zwykłe losowanie.
+
 ## Listy wyników
 Każda lista zapisuje się na urządzeniu od razu po zeskanowaniu kartki.
 „Wyniki” → „Wszystkie listy do Excela” daje jeden plik `.xlsx`: spis list, arkusz na każdą listę

@@ -86,3 +86,9 @@ skanowania doszedł przycisk „Aparat telefonu” (zwykły aparat, pełna jako�
 nazywa się „Z galerii”. „Pomoc” pokazuje rozmiar i czas ostatniego zdjęcia. Koszt: ślad
 widoczny tylko na ostrym zdjęciu nie zmieni już wyniku kartki, którą podgląd uznał za czystą.
 Nie sprawdzono na prawdziwym telefonie.
+
+## 17. Ziarno losowania
+W ustawieniach jest pole „Ziarno losowania”. Przy tym samym ziarnie, numerze testu, wyborze
+zadań i historii kartkówek aplikacja układa tę samą kartkówkę (te same zadania i kolejność
+w wersjach A i B), a inne ziarno daje inną. Puste pole losuje jak dawniej. Klucz odpowiedzi
+jest zakodowany na kartce, więc zmiana ziarna nie wpływa na ocenianie. Test: `test/test_seed.py`.

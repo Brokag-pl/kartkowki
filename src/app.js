@@ -31,7 +31,7 @@ function alarm(t){$("alarm").textContent=t;$("alarm").hidden=!t}
 window.addEventListener("error",e=>{if(e.message&&!/ResizeObserver/.test(e.message))alarm("Wystąpił błąd aplikacji: "+e.message+". Zapisane wyniki są bezpieczne. Zamknij i otwórz aplikację ponownie.")});
 
 /* ================= dane na urządzeniu ================= */
-const DEF={grades:[40,55,70,85,100],text:0,sound:true,vol:70,tone:"beep",vib:true,vibp:"short",prep:{level:"B2",n:10,o:5,ex:true,subs:null,title:"Grammar test – kartkówka z gramatyki"},lastSes:""};
+const DEF={grades:[40,55,70,85,100],text:0,sound:true,vol:70,tone:"beep",vib:true,vibp:"short",seed:"",prep:{level:"B2",n:10,o:5,ex:true,subs:null,title:"Grammar test – kartkówka z gramatyki"},lastSes:""};
 const PRE="kk2-",D={set:structuredClone(DEF),own:{},hid:{},sets:{},quiz:{},ses:{}};
 function put(k,v){try{v===undefined?localStorage.removeItem(PRE+k):localStorage.setItem(PRE+k,JSON.stringify(v));return true}
   catch(e){alarm("UWAGA: ostatnia zmiana NIE została zapisana, bo pamięć przeglądarki jest pełna albo zablokowana. Otwórz Ustawienia i zapisz kopię zapasową do pliku, zanim zamkniesz aplikację.");return false}}
@@ -123,18 +123,21 @@ function resolveTopic(t,s,def){
 const COMBOS=[[10,5],[5,5],[20,0],[10,0],[5,0]];
 const quizzes=()=>Object.values(D.quiz).sort((a,b)=>b.t-a.t),nextNum=()=>{const n=Object.values(D.quiz).reduce((m,q)=>Math.max(m,q.num),0)+1;return n>1023?1:n};
 function usage(){const m=new Map();for(const q of Object.values(D.quiz))for(const x of[...q.closed,...q.open]){m.set(x.id,(m.get(x.id)||0)+1);m.set("f:"+x.family,(m.get("f:"+x.family)||0)+1)}return m}
-const shuf=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+/* ziarno z ustawień: to samo ziarno daje tę samą kolejność losowania, puste = zwykłe losowanie */
+function rng(seed){let h=2166136261;for(const c of seed)h=Math.imul(h^c.codePointAt(0),16777619);
+  return()=>{let t=h=h+0x6D2B79F5|0;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296}}
+const shuf=(a,r=Math.random)=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 const headKind=q=>unitOf(q.topic)&&q.sub==="Minidialogi"?"M":["for / since","time conjunctions"].includes(q.sub)?"W":["present and past tenses","present perfect","future forms"].includes(q.topic)?"T":q.topic==="conditionals"?"C":["articles","prepositions","phrasal verbs"].includes(q.topic)||!TN[q.topic]?"W":"F";
 
 const fits=q=>q.open?!!fitOpen(q.q):!!fitQ(q.q)&&["A","B","C"].every(l=>[q.correct,...q.wrong].every(o=>fitO(l+") "+o)));
 /* wybiera n zadań: najpierw nieużywane, po równo z poddziałów, nigdy dwóch z jednej rodziny */
-function draw(pool,n,use,fam,avoid){
+function draw(pool,n,use,fam,avoid,r=Math.random){
   const U=q=>(use.get(q.id)||0)*10+(use.get("f:"+q.family)||0)*3+(avoid.has(q.id)?1:0),out=[],cnt={},tc={},ty={};
-  const g=new Map();for(const q of shuf(pool)){const k=q.topic+"|"+q.sub;if(!g.has(k))g.set(k,[]);g.get(k).push(q)}
+  const g=new Map();for(const q of shuf(pool,r)){const k=q.topic+"|"+q.sub;if(!g.has(k))g.set(k,[]);g.get(k).push(q)}
   for(const a of g.values())a.sort((x,y)=>U(x)-U(y));
   while(out.length<n){
     let best=null;for(const[k,a]of g){const q=a.find(q=>!fam.has(q.family)&&(!q.open||(ty[q.type]||0)<=Math.min(...["polish_phrase","verb_form","translation"].map(t=>pool.some(z=>z.type===t&&!fam.has(z.family))?ty[t]||0:99))))||a.find(q=>!fam.has(q.family));if(!q)continue;
-      const s=(tc[q.topic]||0)*4+(cnt[k]||0)*6+Math.min(U(q),30)*2+(q.open?(ty[q.type]||0)*3:0)+Math.random();if(!best||s<best.s)best={s,q,k}}
+      const s=(tc[q.topic]||0)*4+(cnt[k]||0)*6+Math.min(U(q),30)*2+(q.open?(ty[q.type]||0)*3:0)+r();if(!best||s<best.s)best={s,q,k}}
     if(!best)break;const q=best.q;out.push(q);fam.add(q.family);cnt[best.k]=(cnt[best.k]||0)+1;tc[q.topic]=(tc[q.topic]||0)+1;if(q.open)ty[q.type]=(ty[q.type]||0)+1;
   }
   return out;
@@ -145,15 +148,16 @@ function poolFor(p){
 }
 const famCount=a=>new Set(a.map(q=>q.family)).size;
 function compose(p,avoid=new Set()){
+  const seed=(D.set.seed||"").trim(),r=seed?rng([seed,p.num,p.roll||0].join("\n")):Math.random;
   const pool=poolFor(p),use=usage(),fam=new Set(),strip=q=>{const{t,...r}=q;return structuredClone(r)};
-  let open=p.o?draw(pool.filter(q=>q.open),5,use,fam,avoid):[],extra=0;
-  if(p.o&&open.length<5&&p.fill){const more=live().filter(q=>q.open&&fits(q)&&(p.level==="mix"||p.setId||q.level===p.level)),a=draw(more,5-open.length,use,fam,avoid);extra=a.length;open=open.concat(a)}
-  const closed=draw(pool.filter(q=>!q.open),p.n,use,fam,avoid);
+  let open=p.o?draw(pool.filter(q=>q.open),5,use,fam,avoid,r):[],extra=0;
+  if(p.o&&open.length<5&&p.fill){const more=live().filter(q=>q.open&&fits(q)&&(p.level==="mix"||p.setId||q.level===p.level)),a=draw(more,5-open.length,use,fam,avoid,r);extra=a.length;open=open.concat(a)}
+  const closed=draw(pool.filter(q=>!q.open),p.n,use,fam,avoid,r);
   if(closed.length<p.n||(p.o&&open.length<5))return{err:{c:closed.length,o:open.length}};
   let kinds=closed.map(headKind);const cnt=()=>["T","C","F","W","M"].map(k=>[k,kinds.filter(x=>x===k).length]).filter(x=>x[1]);
   for(const[a,b]of[["C","F"],["T","F"],["F","W"]])if(cnt().length>3)kinds=kinds.map(k=>k===a?b:k);
   const G=cnt(),C=G.flatMap(([k])=>closed.filter((_,i)=>kinds[i]===k)),O=OTYPES.flatMap(t=>open.filter(q=>q.type===t)),g=[0,1,2].map(i=>G[i]?G[i][1]:0),oc=p.o?OTYPES.map(t=>O.filter(q=>q.type===t).length):null;
-  const ver=()=>{const c=[],o=[];let b=0;for(const k of g){for(const i of shuf(Array.from({length:k},(_,j)=>b+j)))c.push([i,shuf([0,1,2])]);b+=k}b=0;for(const k of oc||[]){o.push(...shuf(Array.from({length:k},(_,j)=>b+j)));b+=k}return{c,o}};
+  const ver=()=>{const c=[],o=[];let b=0;for(const k of g){for(const i of shuf(Array.from({length:k},(_,j)=>b+j),r))c.push([i,shuf([0,1,2],r)]);b+=k}b=0;for(const k of oc||[]){o.push(...shuf(Array.from({length:k},(_,j)=>b+j),r));b+=k}return{c,o}};
   const balance=v=>{const k=[0,0,0];v.c.forEach(x=>k[x[1].indexOf(0)]++);return Math.max(...k)-Math.min(...k)<=Math.max(2,p.n/5)};
   const mk=()=>{let v;for(let i=0;i<50;i++){v=ver();if(balance(v))break}return v},v0=mk();let v1=mk();
   for(let i=0;i<50&&v1.c.filter((x,j)=>x[1].indexOf(0)===v0.c[j][1].indexOf(0)).length>p.n*.45;i++)v1=mk();
@@ -253,7 +257,7 @@ SC.ready=a=>{const Q=getQ(a.id);if(!Q)return gone();const kept=!!D.quiz[Q.id];
   <div class="box"><div><b>Test nr ${Q.num}, poziom ${lvl(Q.level)}</b></div><div>Wersje A i B, dwie na stronie A4</div><div>${Q.closed.length} zadań zamkniętych: ${Q.closed.length} pkt</div>${Q.o?"<div>5 zadań otwartych: 10 pkt</div>":""}<div><b>Razem: ${maxPts(Q.closed.length,Q.o)} pkt</b></div>${kept?`<div class="okt">Zapisana ${today(Q.t)}</div>`:""}</div>
   ${Q.extra?`<p class="warn">Zadania otwarte spoza wybranych działów: ${Q.extra}. Zobacz je w „Pokaż źródła zadań”.</p>`:""}
   ${btn("Obejrzyj kartkę","eye",()=>go("view",{id:Q.id}))}${btn("Pokaż źródła zadań","book",()=>go("src",{id:Q.id}))}
-  ${a.old||!PR?"":btn("Wylosuj inne zadania","undo",()=>{const av=new Set([...Q.closed,...Q.open].map(q=>q.id));if(kept)PR.num=nextNum();tryCompose(av,true)})}
+  ${a.old||!PR?"":btn("Wylosuj inne zadania","undo",()=>{const av=new Set([...Q.closed,...Q.open].map(q=>q.id));PR.roll=(PR.roll||0)+1;if(kept){PR.num=nextNum();PR.roll=0}tryCompose(av,true)})}
   ${btn("Zapisz jako mój zestaw","plus",async()=>{const n=await askText("Nazwa zestawu",`Test ${Q.num}`);if(!n)return;const s={id:uidS(),name:n,ids:[...Q.closed,...Q.open].map(q=>q.id),t:Date.now()};D.sets[s.id]=s;if(put("sets",D.sets))toast("Zapisano zestaw „"+esc(n)+"”.")})}
   <div class="stick">${btn("Drukuj lub zapisz PDF","pr",()=>output(Q),"p")}</div></div>`};
 async function output(Q){
@@ -585,6 +589,7 @@ SC.settings=()=>{const S=D.set,G=S.grades,ch=(i,d)=>{const lo=i?G[i-1]+1:1,hi=i<
   <label class="f"><span>Głośność: <span id="vt">${S.vol}</span>%</span><input type="range" min="10" max="100" step="10" value="${S.vol}"${inp((v)=>{S.vol=+v;$("vt").textContent=v;saveSet();clearTimeout(deb);deb=setTimeout(()=>playTone(S.tone,S.vol),200)})}></label>`:""}
   <h2 style="margin-top:10px">Wibracja</h2>${opt("ck",S.vib,S.vib?"Wibracja włączona":"Wibracja wyłączona","","",tg("vib"))}
   ${S.vib?vk.map(k=>opt("rd",S.vibp===k,VIBS[k][0],"",I("play"),()=>{S.vibp=k;saveSet();redo();if(!buzz(k))toast("To urządzenie nie obsługuje wibracji.")})).join(""):""}
+  <h2 style="margin-top:10px">Losowanie zadań</h2><label class="f">Ziarno losowania<input type="text" id="seed" maxlength="40" autocomplete="off" autocapitalize="none" spellcheck="false" value="${esc(S.seed)}"${inp(v=>{S.seed=v;saveSet()})}></label><small>Dowolna liczba lub słowo. Ziarno ustala, w jakiej kolejności zadania trafiają do kartkówek. Puste pole: za każdym razem losowo. Wydrukowane kartki i zapisane kartkówki się nie zmieniają.</small>
   <h2 style="margin-top:10px">Kopia zapasowa</h2><p>Jeden plik ze wszystkim: własne zadania, zestawy, kartkówki, wyniki i ustawienia. Służy też do przeniesienia danych między komputerem a telefonem.</p>${btn("Zapisz kopię do pliku","dl",exportAll)}${btn("Wczytaj kopię z pliku","up",importAll)}
   <p class="mu">Wersja aplikacji: ${BUILD}${PWA?navigator.serviceWorker&&navigator.serviceWorker.controller?", działa bez internetu":"":", plik do otwierania z dysku"}</p>
   <div class="stick">${btn("Gotowe","ok",back,"p")}</div></div>`};
@@ -606,7 +611,7 @@ async function importAll(){
   for(const k in d.quiz){let q=d.quiz[k];if(D.quiz[k]){if(same(D.quiz[k].v,q.v)&&same(D.quiz[k].closed,q.closed))continue;q={...q,id:k+"-"+uidS()}}D.quiz[q.id]=q;ok=saveQuiz(q)&&ok}
   for(const k in d.ses){const a=D.ses[k];if(!a)D.ses[k]=d.ses[k];else{const b=d.ses[k],st=x=>x.gone?2:x.del?1:0;if(st(b)<st(a)){a.del=b.del;a.gone=b.gone} // kopia może listę przywrócić, nigdy nie usuwa
     newer(a.res,b.res);a.keys={...d.ses[k].keys,...a.keys}}ok=saveSes(D.ses[k])&&ok}
-  if(us){const s=d.set,g=s.grades;if(Array.isArray(g)&&g.length===5&&g.every((x,i)=>Number.isInteger(x)&&x>0&&x<=100&&(!i||x>g[i-1])))D.set.grades=g;if([0,1,2].includes(s.text))D.set.text=s.text;if(TONES[s.tone])D.set.tone=s.tone;if(VIBS[s.vibp])D.set.vibp=s.vibp;D.set.sound=!!s.sound;D.set.vib=!!s.vib;if(s.vol>=10&&s.vol<=100)D.set.vol=+s.vol;applyText()}
+  if(us){const s=d.set,g=s.grades;if(Array.isArray(g)&&g.length===5&&g.every((x,i)=>Number.isInteger(x)&&x>0&&x<=100&&(!i||x>g[i-1])))D.set.grades=g;if([0,1,2].includes(s.text))D.set.text=s.text;if(TONES[s.tone])D.set.tone=s.tone;if(VIBS[s.vibp])D.set.vibp=s.vibp;D.set.sound=!!s.sound;if(typeof s.seed==="string")D.set.seed=s.seed.slice(0,40);D.set.vib=!!s.vib;if(s.vol>=10&&s.vol<=100)D.set.vol=+s.vol;applyText()}
   ok=put("own",D.own)&&put("hid",D.hid)&&put("sets",D.sets)&&saveSet()&&ok;QC=null;redo();if(ok)toast("Kopia wczytana.");
 }
 
