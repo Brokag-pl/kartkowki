@@ -43,6 +43,10 @@ with sync_playwright() as p:
     b=book(pg,'all2.xlsx');d=b.get('Usunięte listy',[])
     T('usunięta także z kosza zostaje w pliku',[r[0] for r in d[1:]]==[LONG,LONG] and [r[3] for r in d[1:]]==[3,7] and len(b)==4,b.keys())
     pg.evaluate('go("home")');B(pg,'Skanuj').click();T('skanowanie nie proponuje usuniętej',pg.get_by_role('radio',name=re.compile('bardzo długa')).count()==0)
+    nowa=pg.get_by_role('radio',name=re.compile('^Nowa lista'));old=pg.get_by_role('radio',name=re.compile('3 TE'))
+    T('zaznaczona ostatnia lista',old.is_checked());nowa.click();T('da się wybrać nową listę',nowa.is_checked() and not old.is_checked() and pg.locator('#nn').is_visible())
+    old.click();T('i wrócić do starej',old.is_checked() and pg.locator('#nn').count()==0);nowa.click();pg.fill('#nn','4 TB');B(pg,'Zacznij skanować').click()
+    T('nowa lista powstaje pod podaną nazwą',pg.evaluate('D.ses[sid].name')=='4 TB' and pg.evaluate('D.set.lastSes===sid&&sid!=="b"'));pg.evaluate('localStorage.removeItem("kk2-ses:"+sid);delete D.ses[sid];go("home")')
     pg.evaluate('go("session",{id:"a"})');T('usuniętej listy nie da się otworzyć',pg.get_by_role('button',name='Skanuj dalej').count()==0)
     # kopia zapasowa: przenosi kosz, przywraca, ale sama nie usuwa
     pg.evaluate('go("settings")')
