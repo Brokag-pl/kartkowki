@@ -31,10 +31,15 @@ dobrze, 1 nieodczytana, 0 błędnie; 2400 kart ze złymi zaznaczeniami bez cichy
 Nie sprawdzono na prawdziwym telefonie ani wydruku.
 
 ## 8. Niezależne testy i poprawki
-Inny model niż autor kodu sprawdził aplikację na symulowanych zdjęciach. Przed poprawkami
+Osobny agent, nie autor kodu, sprawdził aplikację na symulowanych zdjęciach. Przed poprawkami
 28 cichych błędów na 6000 (przekreślone odpowiedzi uznane za ważne). Po poprawkach 0 na 8000
 nowych zdjęć (górna granica 95%: około 4 na 10 000). Poprawiono też kod w ramce, dwie kartki
 w kadrze, powtórzony numer i komunikat o pełnej pamięci. Szczegóły: `docs/TESTY.md`.
 
 ## Do sprawdzenia
 Prawdziwy telefon, drukarka, papier i pismo uczniów.
+
+## 9. Publikacja i prezentacja
+Aplikacja z zaszyfrowaną bazą trafiła do repozytorium. Odblokowanie hasłem i start bez
+internetu sprawdzone lokalnie w przeglądarce. Powstały slajdy, GIF, kolaż i logo-mozaika.
+Do zrobienia: włączyć Pages i przejść próbę na prawdziwym telefonie i wydruku.
