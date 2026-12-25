@@ -356,13 +356,13 @@ const sigOf=r=>[r.num,r.uid,r.ver,r.number].join("-");
 const differs=(p,r)=>r.answers.some((a,i)=>r.why[i]==="ok"&&(p.why[i]==="ok"&&a!==p.answers[i]||p.why[i]==="blank")||r.why[i]==="blank"&&p.why[i]==="ok");
 let lastRead=null;const sameCard=r=>sigOf(r)===lastSig&&!(lastRead&&differs(lastRead,r));
 const full=r=>JSON.stringify([r.num,r.uid,r.ver,r.key,r.number,r.answers,r.why,r.open,r.numberDoubt]);
-SC.scan=()=>{const L=sess();if(!openList(sid))sid=openList(D.set.lastSes)?D.set.lastSes:"";const n=cur.a.all?L.length:4;
-  return`${bar("Skanowanie")}<div class="bd"><h2>Gdzie zapisać wyniki?</h2>${opt("rd",!sid,"Nowa lista","Podasz nazwę, np. 2 TI, 7 stycznia","",()=>{sid="";newName=1;redo()})}
+SC.scan=()=>{const L=sess();if(!openList(sid))sid=!cur.a.nowa&&openList(D.set.lastSes)?D.set.lastSes:""; // nowa: wybrano „Nowa lista”, nie wracaj do ostatniej
+  const n=cur.a.all?L.length:4;
+  return`${bar("Skanowanie")}<div class="bd"><h2>Gdzie zapisać wyniki?</h2>${opt("rd",!sid,"Nowa lista","Podasz nazwę, np. 2 TI, 7 stycznia","",()=>{sid="";cur.a.nowa=1;redo()})}
   ${!sid?`<label class="f">Nazwa nowej listy<input type="text" id="nn" maxlength="60" placeholder="np. 2 TI – czasy"></label>`:""}
   ${L.length?`<p style="margin-top:6px"><b>Albo dodaj do listy, która już jest:</b></p>${L.slice(0,n).map(s=>opt("rd",sid===s.id,esc(s.name),today(s.t),kart(recs(s).length),()=>{sid=s.id;redo()})).join("")}`:""}
   ${L.length>n?btn("Pokaż starsze listy","list",()=>{cur.a.all=1;redo()}):""}
   <div class="stick">${sid?`<p>Wyniki trafią na listę <b>${esc(D.ses[sid].name)}</b>.</p>`:""}${btn("Zacznij skanować","cam",()=>{audio();if(!sid){const n=$("nn").value.trim()||"Lista z "+today(),s={id:uidS(),name:n,t:Date.now(),res:{},keys:{}};D.ses[s.id]=s;if(!saveSes(s)){delete D.ses[s.id];return}sid=s.id}D.set.lastSes=sid;saveSet();lastSig="";saved=null;go("camera")},"p")}</div></div>`};
-let newName=0;
 /* kamera: strumień, ramki, worker */
 let stream=null,camOn=false,busy=false,wk=null,wid=0,wres=new Map(),idle=0,sizeI=0,torch=false,seq=0;const STATS={n:0,ms:[],rt:[]};
 function worker(){if(wk)return wk;try{wk=new Worker(URL.createObjectURL(new Blob([$("reader").textContent],{type:"text/javascript"})));wk.onmessage=e=>{const f=wres.get(e.data.id);wres.delete(e.data.id);if(f)f(e.data.r)};wk.onerror=()=>{wk=null;noW=true;for(const f of wres.values())f({ok:false});wres.clear()}}catch(e){noW=true}return wk}

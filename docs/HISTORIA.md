@@ -117,3 +117,8 @@ do sprawdzenia na końcu. Od razu pokazuje się tylko wtedy, gdy trzeba mieć ka
 brak punktów za otwarte, ręczny wybór testu) albo gdy numer się powtarza. Puste zadania nadal
 wymagają potwierdzenia. Odłożone kartki zostają na urządzeniu i nie wchodzą do kopii zapasowej.
 Nie sprawdzono na prawdziwym telefonie.
+
+## 20. Nowa lista na ekranie skanowania
+Zgłoszenie z telefonu: na ekranie „Gdzie zapisać wyniki?” nie dało się zaznaczyć „Nowa lista”,
+gdy istniała ostatnio używana lista, bo ekran od razu zaznaczał ją z powrotem. Błąd był od
+pierwszej wersji. Teraz wybór zostaje. Sprawdzone w `test/test_trash.py`.
