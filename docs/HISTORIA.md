@@ -86,3 +86,13 @@ skanowania doszedł przycisk „Aparat telefonu” (zwykły aparat, pełna jako�
 nazywa się „Z galerii”. „Pomoc” pokazuje rozmiar i czas ostatniego zdjęcia. Koszt: ślad
 widoczny tylko na ostrym zdjęciu nie zmieni już wyniku kartki, którą podgląd uznał za czystą.
 Nie sprawdzono na prawdziwym telefonie.
+
+## 17. Mniej klikania przy sprawdzaniu
+Zgłoszenie: za dużo zostaje dla nauczyciela. Na prawdziwych zdjęciach wątpliwych zadań było
+mało; klikanie brało się z przebiegu. Teraz po zapisanej kartce aparat działa dalej (wynik
+widać nad podglądem, stamtąd można go poprawić lub cofnąć), a kartka z pewnie odczytanymi
+punktami za otwarte zapisuje się bez pytania. Wątpliwa kartka z pewnym numerem trafia na listę
+do sprawdzenia na końcu. Od razu pokazuje się tylko wtedy, gdy trzeba mieć kartkę w ręku (numer,
+brak punktów za otwarte, ręczny wybór testu) albo gdy numer się powtarza. Puste zadania nadal
+wymagają potwierdzenia. Odłożone kartki zostają na urządzeniu i nie wchodzą do kopii zapasowej.
+Nie sprawdzono na prawdziwym telefonie.

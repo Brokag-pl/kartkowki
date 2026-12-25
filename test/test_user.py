@@ -40,13 +40,13 @@ def main():
     B(g,'Skanuj').click();B(g,'Zacznij').click();wait(g,'Brak zgody na aparat|Nie udało się włączyć');T('odmowa aparatu: co zrobić',seen(g,'Zezwól na aparat|użyj „Z galerii”'));shot(g,'brak-zgody')
     pc=page(br.new_context(**PH));c1=cardof(pc,[10,0,True,5,'B2']);c2=cardof(pc,[10,0,True,6,'B1']);co=cardof(pc,[5,5,True,7,'mix'])
     key=c1[0]['info']['p']['key'];S="Object.values(D.ses)[0].res"
-    a1=clean(c1[0],7,key);send(g,a1);wait(g,'Wynik zapisany');T('kartka nieznanego testu: ocena z ramki 10/10',seen(g,r'10/10') and seen(g,'Ocena pochodzi z klucza w ramce'))
+    a1=clean(c1[0],7,key);send(g,a1);wait(g,'Wynik zapisany');B(g,'Wynik zapisany').click();T('kartka nieznanego testu: ocena z ramki 10/10',seen(g,r'10/10') and seen(g,'Ocena pochodzi z klucza w ramce'));B(g,'Skanuj następną').click()
     # 2. ten sam uczeń drugi raz
-    B(g,'Skanuj następną').click();send(g,a1);wait(g,'Uczeń nr 7 ma już wynik');shot(g,'drugi-raz');B(g,'Zostaw stary').click();T('ponowny skan niczego nie zmienia',g.evaluate(f'Object.keys({S}).length')==1)
+    g.wait_for_timeout(300);send(g,a1);wait(g,'Uczeń nr 7 ma już wynik');shot(g,'drugi-raz');B(g,'Zostaw stary').click();T('ponowny skan niczego nie zmienia',g.evaluate(f'Object.keys({S}).length')==1)
     other=[(k+1)%3 for k in key];a2=clean(c1[0],7,other);send(g,a2);wait(g,'Uczeń nr 7 ma już wynik');T('dialog mówi o innym uczniu',seen(g,'kartka innego ucznia'));B(g,'Zmień numer').click();g.get_by_label('Numer z dziennika').fill('45');g.wait_for_timeout(700);T('numer 45 odrzucony',B(g,'Zostało do ustawienia').is_disabled());g.get_by_label('Numer z dziennika').fill('8');g.wait_for_timeout(700)
     b=g.get_by_role('button',name=re.compile('Zatwierdź|Zgadza'));b.first.click();wait(g,'Wynik zapisany');T('nr 8 zapisany, nr 7 bez zmian',g.evaluate(f'score({S}[8]).c===0&&score({S}[7]).c===10'))
     # 3. cofanie i usuwanie
-    B(g,'Cofnij zapis').click();g.wait_for_timeout(200);T('cofnięty zapis',g.evaluate(f'!{S}[8]'));B(g,'Przywróć').click();T('przywrócony',g.evaluate(f'!!{S}[8]'))
+    B(g,'Wynik zapisany').click();B(g,'Cofnij zapis').click();g.wait_for_timeout(200);T('cofnięty zapis',g.evaluate(f'!{S}[8]'));B(g,'Przywróć').click();T('przywrócony',g.evaluate(f'!!{S}[8]'))
     # 4. inny test na tej samej liście
     send(g,clean(c2[1],9,c2[1]['info']['p']['key']));wait(g,'To kartka z innego testu');shot(g,'inny-test');B(g,'Nie zapisuj').click();T('inny test: nic nie zapisano',g.evaluate(f'!{S}[9]'))
     # 5. dwie kartki, śmieci, pusty plik, brak kartki
@@ -58,7 +58,7 @@ def main():
     # 6. klucz w ramce inny niż znany
     send(g,a1);wait(g,'ma już wynik');B(g,'Zostaw').click();g.evaluate("const s=Object.values(D.ses)[0],k=Object.keys(s.keys)[0];window._ok=s.keys[k];s.keys[k]={...s.keys[k],key:s.keys[k].key.map(x=>(x+1)%3)};0");send(g,a1);wait(g,'Kod w ramce nie zgadza');T('niezgodny klucz: zatrzymane',True);B(g,'Rozumiem').click();g.evaluate("const s=Object.values(D.ses)[0],k=Object.keys(s.keys)[0];s.keys[k]=_ok;0")
     # 7. przeładowanie w trakcie sprawdzania i „wstecz”
-    im,_=stress.gen(5,'none','clean',[co[0]],None,dict(num=12,ans=co[0]['info']['p']['key'],open=[4,3,2,1,0]));send(g,im);wait(g,'Karta odczytana|To kartka z innego');g.evaluate('go("home")');wait(g,'Ostatnia karta nie została zapisana');B(g,'Wróć do niej').click();T('powrót do niezapisanej kartki',seen(g,'Karta odczytana'));g.reload();g.wait_for_selector('.act');T('przeładowanie: dane całe, ekran główny',g.evaluate(f'Object.keys({S}).length')==2)
+    c0=cv2.imdecode(co[0]['img'],1);k=c0.shape[1]/210;blob(c0,DIG(8),49.3,k,__import__('random').Random(1));im,_=stress.gen(5,'none','clean',[{**co[0],'img':cv2.imencode('.png',c0)[1]}],None,dict(num=12,ans=co[0]['info']['p']['key'],open=[4,3,2,1,0]));send(g,im);wait(g,'Karta odczytana|To kartka z innego');g.evaluate('go("home")');wait(g,'Ostatnia karta nie została zapisana');B(g,'Wróć do niej').click();T('powrót do niezapisanej kartki',seen(g,'Karta odczytana'));g.reload();g.wait_for_selector('.act');T('przeładowanie: dane całe, ekran główny',g.evaluate(f'Object.keys({S}).length')==2)
     # 8. pełna pamięć przy zapisie wyniku
     B(g,'Skanuj').click();B(g,'Zacznij').click();g.evaluate("window._si=Storage.prototype.setItem;Storage.prototype.setItem=()=>{throw new DOMException('x','QuotaExceededError')};0");send(g,clean(c1[1],20,key));wait(g,'Wynik NIE został zapisany');shot(g,'pelna-pamiec');T('pełna pamięć: wynik nie udaje zapisanego',g.evaluate(f'!{S}[20]'));B(g,'Rozumiem').click();T('po błędzie skaner działa dalej',g.evaluate('cur.name==="camera"&&camOn'));g.evaluate("Storage.prototype.setItem=_si;alarm('');0")
     # 9. kopia: zepsute pliki
@@ -73,7 +73,7 @@ def main():
     h.evaluate('IM=null;go("import")');upload(h,'Otwórz plik',b'\x89PNG\r\n\x1a\n\0\0\0\0abc','obraz.xlsx');wait(h,'Nie udało się otworzyć|Nie ma tu żadnych');T('zły plik importu: komunikat',True);shot(h,'zly-import');B(h,'Rozumiem').click();upload(h,'Otwórz plik','a;b\nx;y\n'.encode(),'zle.csv');h.wait_for_timeout(500);T('bzdurny csv: tylko podgląd, nic nie zapisane bez zgody',h.evaluate('Object.keys(D.own).length===0')and seen(h,'Podgląd'))
     # 11. kamera na żywo: ta sama kartka, potem inny uczeń z tym samym numerem
     L=(1080,1920);n1=clean(c1[0],3,key,size=L);n2=clean(c1[0],3,other,size=L);q=page(br.new_context(**PH));fake(q,[durl(n1),durl(n2),durl(cv2.resize(two,(1920,1280)))])
-    B(q,'Skanuj').click();q.fill('#nn','Na żywo');B(q,'Zacznij').click();wait(q,'Wynik zapisany');B(q,'Skanuj następną').click();wait(q,r'już zapisana \(uczeń nr 3\)');T('kamera: ta sama kartka rozpoznana',True);shot(q,'juz-zapisana');q.evaluate('_k=1;0');wait(q,'Uczeń nr 3 ma już wynik');T('kamera: inny uczeń z tym samym numerem NIE ginie po cichu',True);q.locator('#dlgs .btn').first.click()
+    B(q,'Skanuj').click();q.fill('#nn','Na żywo');B(q,'Zacznij').click();wait(q,'Wynik zapisany');wait(q,r'już zapisana \(uczeń nr 3\)');T('kamera: ta sama kartka rozpoznana',True);shot(q,'juz-zapisana');q.evaluate('_k=1;0');wait(q,'Uczeń nr 3 ma już wynik');T('kamera: inny uczeń z tym samym numerem NIE ginie po cichu',True);q.locator('#dlgs .btn').first.click()
     q.evaluate('_k=2;0');wait(q,'Widzę dwie kartki');T('kamera: dwie kartki w kadrze',True);shot(q,'kamera-dwie')
     # 12. PWA: hasło, przeładowanie, offline
     class H(http.server.SimpleHTTPRequestHandler):

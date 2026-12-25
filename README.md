@@ -13,7 +13,11 @@ i zamaluj właściwe. Gdy X nie jest wyraźny, aplikacja zapyta nauczyciela.
 **Stan:** działa w testach symulowanych; przed pierwszą oceną sprawdź na wydruku.
 
 ## Listy wyników
-Każda lista zapisuje się na urządzeniu od razu po zeskanowaniu kartki.
+Czysta kartka zapisuje się sama i aparat od razu czeka na następną. Kartka z wątpliwym
+zaznaczeniem, ale pewnym numerem, czeka na koniec („Zakończ i sprawdź”); w wynikach i plikach
+pojawia się dopiero po sprawdzeniu.
+
+Każda lista zapisuje się na urządzeniu od razu po zapisaniu wyniku.
 „Wyniki” → „Wszystkie listy do Excela” daje jeden plik `.xlsx`: spis list, arkusz na każdą listę
 i arkusz „Usunięte listy”. „Usuń listę” przenosi ją do kosza, skąd można ją przywrócić.
 Usunięta także z kosza znika z aplikacji, ale zostaje w pliku Excel i w kopii zapasowej.
