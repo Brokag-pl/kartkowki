@@ -21,7 +21,8 @@ Printed cards are marked by hand and read with a phone camera.
 - Write original sentences. Do not copy sentences from the book.
 - Items of one `family` never appear on the same card.
 - No names or results of people in this repository. It is public.
-- No external network requests in the app.
+- No external network requests in the app. The one exception (owner's request) is the opt-in, end-to-end
+  encrypted device sync: `src/sync.js` talking to `server/` (address in `server/url.txt`).
 - Neutral file and folder names. The README documents the project (owner's request).
 - Never commit the item base or its sources unencrypted, or the passphrase.
 - After each stage, add a short entry to `docs/HISTORIA.md` (Polish) and keep README current.

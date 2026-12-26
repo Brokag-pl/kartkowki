@@ -31,9 +31,9 @@ function alarm(t){$("alarm").textContent=t;$("alarm").hidden=!t}
 window.addEventListener("error",e=>{if(e.message&&!/ResizeObserver/.test(e.message))alarm("Wystąpił błąd aplikacji: "+e.message+". Zapisane wyniki są bezpieczne. Zamknij i otwórz aplikację ponownie.")});
 
 /* ================= dane na urządzeniu ================= */
-const DEF={grades:[40,55,70,85,100],text:0,sound:true,vol:70,tone:"beep",vib:true,vibp:"short",seed:"",prep:{level:"B2",n:10,o:5,ex:true,subs:null,title:"Grammar test – kartkówka z gramatyki"},lastSes:""};
+const DEF={grades:[40,55,70,85,100],text:0,sound:true,vol:70,tone:"beep",vib:true,vibp:"short",seed:"",seeded:false,prep:{level:"B2",n:10,o:5,ex:true,subs:null,title:"Grammar test – kartkówka z gramatyki"},lastSes:""};
 const PRE="kk2-",D={set:structuredClone(DEF),own:{},hid:{},sets:{},quiz:{},ses:{}};
-function put(k,v){try{v===undefined?localStorage.removeItem(PRE+k):localStorage.setItem(PRE+k,JSON.stringify(v));return true}
+function put(k,v){try{v===undefined?localStorage.removeItem(PRE+k):localStorage.setItem(PRE+k,JSON.stringify(v));syPoke();return true}
   catch(e){alarm("UWAGA: ostatnia zmiana NIE została zapisana, bo pamięć przeglądarki jest pełna albo zablokowana. Otwórz Ustawienia i zapisz kopię zapasową do pliku, zanim zamkniesz aplikację.");return false}}
 function loadAll(){
   D.quiz={};D.ses={};
@@ -44,6 +44,12 @@ function loadAll(){
 }
 const saveSet=()=>put("set",D.set),saveSes=s=>put("ses:"+s.id,s),saveQuiz=q=>put("quiz:"+q.id,q);
 window.addEventListener("storage",e=>{if(!e.key||e.key.startsWith(PRE)){loadAll();QC=null;if(!["camera","review","qedit","setedit","import","prep"].includes(cur.name))render()}});
+
+/* ---- ziarno ---- */
+const rnd32=()=>crypto.getRandomValues(new Uint32Array(1))[0];
+const KINGS=["Alfred Wielki","Edward Starszy","Athelstan","Edmund I","Edred","Edwy","Edgar","Edward Męczennik","Ethelred II","Edmund II","Kanut Wielki","Harold I","Hardekanut","Edward Wyznawca","Harold II","Wilhelm Zdobywca","Wilhelm II","Henryk I","Stefan","Henryk II","Ryszard Lwie Serce","Jan bez Ziemi","Henryk III","Edward I","Edward II","Edward III","Ryszard II","Henryk IV","Henryk V","Henryk VI","Edward IV","Edward V","Ryszard III","Henryk VII","Henryk VIII","Edward VI","Jakub I","Karol I","Karol II","Jakub II","Wilhelm III","Jerzy I","Jerzy II","Jerzy III","Jerzy IV","Wilhelm IV","Edward VII","Jerzy V","Edward VIII","Jerzy VI","Karol III"];
+/* przy pierwszym uruchomieniu ziarno wpisuje się samo; później zostaje takie, jakie ustawi nauczyciel (także puste) */
+function autoSeed(){if(D.set.seeded)return;D.set.seeded=true;if(!D.set.seed)D.set.seed=`${KINGS[rnd32()%KINGS.length]} ${10000+rnd32()%90000}`;saveSet()}
 
 /* ================= baza zadań ================= */
 const TN={"present and past tenses":"Czasy teraźniejsze i przeszłe","present perfect":"Present Perfect","future forms":"Czasy przyszłe","conditionals":"Tryby warunkowe","passive":"Strona bierna","reported speech":"Mowa zależna","modals + perfect infinitive":"Czasowniki modalne o przeszłości","auxiliaries & questions":"Czasowniki modalne, posiłkowe i pytania","infinitive/gerund":"Bezokolicznik i forma -ing","unreal past & wishes":"I wish / nierealna przeszłość","time clauses":"Zdania czasowe","articles":"Przedimki","prepositions":"Przyimki","phrasal verbs":"Phrasal verbs"};
@@ -208,12 +214,12 @@ ${btn(lk.busy?"Sprawdzam…":"Otwórz","ok",tryUnlock,"p",lk.busy?"disabled":"")
 async function tryUnlock(){
   if(!lk.v.trim()){lk.msg="Najpierw wpisz hasło.";return redo()}if(!window.crypto||!crypto.subtle){lk.msg="Ta przeglądarka nie potrafi odszyfrować bazy. Otwórz aplikację w aktualnym Chrome, z adresu zaczynającego się od https.";return redo()}
   lk.busy=true;lk.msg="";redo();await new Promise(r=>setTimeout(r,30));let k=false;try{k=await unlock(lk.v)}catch(e){}lk.busy=false;
-  if(k){lk={v:"",show:false,msg:"",busy:false};cur={name:"home",a:{}};render(true);toast("Gotowe. Baza zadań otwarta.")}else{lk.msg="To hasło nie pasuje. Zaznacz „Pokaż hasło” i sprawdź literówki. Wielkość liter i polskie znaki nie mają znaczenia, a słowa oddziel spacją albo myślnikiem.";redo()}
+  if(k){lk={v:"",show:false,msg:"",busy:false};cur={name:"home",a:{}};render(true);toast("Gotowe. Baza zadań otwarta.");syAskLink();syPoke(1)}else{lk.msg="To hasło nie pasuje. Zaznacz „Pokaż hasło” i sprawdź literówki. Wielkość liter i polskie znaki nie mają znaczenia, a słowa oddziel spacją albo myślnikiem.";redo()}
 }
 document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.id==="pw")tryUnlock()});
 SC.home=()=>`<div class="bd"><div class="hd"><img src="${LOGO}" alt=""><h1>Kartkówka 2.0</h1></div>
 ${btn('Przygotuj kartkówkę<small>Wybierz zadania i wydrukuj</small>',"doc",()=>{PR=null;go("prep")},"act")}${btn('Skanuj<small>Sprawdź kartki aparatem</small>',"cam",()=>go("scan"),"act p")}${btn('Wyniki<small>Listy punktów i ocen</small>',"list",()=>go("results"),"act")}${btn('Wcześniejsze kartkówki<small>Znajdź i wydrukuj jeszcze raz</small>',"undo",()=>{OQ="";ON=30;go("old")},"act")}
-<div class="end"></div>${btn("Baza zadań i import z Excela","book",()=>go("base"))}
+<div class="end"></div>${syHomeBtn()}${btn("Baza zadań i import z Excela","book",()=>go("base"))}
 <div><p style="margin-bottom:8px"><b>Wielkość liter</b></p>${seg(["A",'<span style="font-size:1.25em">A+</span>','<span style="font-size:1.45em">A++</span>'],D.set.text,i=>{D.set.text=i;saveSet();applyText();redo()},"","Wielkość liter")}</div>${btn("Ustawienia i kopia zapasowa","set",()=>go("settings"))}${btn("Pomoc – coś nie działa","help",()=>go("help"))}</div>`;
 
 /* ================= przygotowanie ================= */
@@ -607,7 +613,7 @@ SC.help=a=>{const d=(t,l,x="")=>`<details class="box"${x}><summary>${t}</summary
   ${d("Hasło do bazy",["Hasło wpisuje się raz na każdym urządzeniu. Zaznacz „Pokaż hasło”, żeby zobaczyć litery.","Wielkość liter nie ma znaczenia. Słowa oddziel spacją albo myślnikiem.","Aplikacja znów pyta o hasło? Pewnie wyczyszczono dane przeglądarki. Wpisz hasło, potem wczytaj kopię zapasową."])}
   ${d("Usunięta lista, kosz i plik Excel",["„Usuń listę” przenosi ją do kosza. Wyniki, „Kosz”, „Przywróć”.","Wyniki, „Wszystkie listy do Excela” zapisuje jeden plik: spis list, po jednym arkuszu na listę i arkusz „Usunięte listy”.","Lista usunięta także z kosza nie wraca do aplikacji, ale jej wyniki zostają w tym arkuszu."])}
   ${d("Powtórzyć dawną kartkówkę",["Na ekranie głównym dotknij „Wcześniejsze kartkówki”.","Szukaj po tym, co pamiętasz: dział, miesiąc, data albo klasa. Dotknij kartkówki i wydrukuj ją jeszcze raz.","Trafiają tam kartkówki wydrukowane albo zapisane jako PDF na tym urządzeniu. Z innego urządzenia przenosi je kopia zapasowa."])}
-  ${d("Kopia zapasowa i drugi telefon lub komputer",["Ustawienia, „Zapisz kopię do pliku”. Wyślij plik do siebie, na przykład mailem.","Na drugim urządzeniu: Ustawienia, „Wczytaj kopię z pliku”. Nic nie zginie, dane się połączą.","Zrób kopię po każdym większym sprawdzaniu. Wyczyszczenie danych Chrome usuwa wyniki."])}
+  ${d("Kopia zapasowa i drugi telefon lub komputer",["Ustawienia, „Zapisz kopię do pliku”. Wyślij plik do siebie, na przykład mailem.","Na drugim urządzeniu: Ustawienia, „Wczytaj kopię z pliku”. Nic nie zginie, dane się połączą.","Zamiast plików można połączyć urządzenia: ekran główny, „Komputer i telefon”.","Zrób kopię po każdym większym sprawdzaniu. Wyczyszczenie danych Chrome usuwa wyniki."])}
   ${d("Nie słychać dźwięku albo nie ma wibracji",["Sprawdź głośność multimediów w telefonie, nie tylko dzwonka.","W Ustawieniach aplikacji włącz dźwięk i wibrację i dotknij nazwy, żeby wypróbować."])}
   <h2>Stan aplikacji</h2><div class="box"><div>Aparat: <b id="hc">sprawdzam…</b></div><div>Zapisane: <b>${kart(n)}</b>, listy: <b>${sess().length}</b></div><div>Baza zadań: <b>${locked?"zamknięta, trzeba wpisać hasło":"otwarta"}</b></div><div>Bez internetu: <b>${!PWA?"tak, to plik z dysku":navigator.serviceWorker&&navigator.serviceWorker.controller?"tak":"jeszcze nie, odśwież raz z internetem"}</b></div>${STATS.photo?`<div>Ostatnie zdjęcie przy skanowaniu: <b>${STATS.photo.w}×${STATS.photo.h}</b>, ${pl(Math.round(STATS.photo.ms/100)/10)} s</div>`:""}<div>Wersja: ${BUILD}</div></div></div>`};
 SC.help.after=async()=>{let t="niedostępny w tej przeglądarce";try{if(navigator.mediaDevices){const p=await navigator.permissions.query({name:"camera"}),v=(await navigator.mediaDevices.enumerateDevices()).some(d=>d.kind==="videoinput");t=!v?"nie znaleziono aparatu":p.state==="granted"?"działa, dostęp włączony":p.state==="denied"?"zablokowany, włącz w uprawnieniach":"telefon zapyta o zgodę przy skanowaniu"}}catch(e){t="nie wiadomo, spróbuj skanować"}if($("hc"))$("hc").textContent=t};
@@ -640,7 +646,7 @@ SC.session=a=>{const s=openList(a.id);if(!s)return gone();const S=stats(s),fn=s.
   const del=async()=>{if(!await dialog(`Przenieść listę „${esc(s.name)}” do kosza?`,`<p>${kart(S.R.length)}. Listę przywrócisz z kosza w każdej chwili (ekran „Wyniki”). W pliku Excel nadal będzie.</p>`,[["Nie, zostaw listę","back",0],["Tak, do kosza","bin",1,"del"]])||!setState(s,Date.now()))return;back();toast("Lista jest w koszu.","Cofnij",()=>{setState(s);redo()},6)};
   const csv=()=>save(`wyniki-${fn}.csv`,new Blob(["\ufeff"+[["Nr","Test","Wersja","Zamknięte","Otwarte","Punkty","Maks.","Procent","Ocena","Błędne odpowiedzi"],...S.R.map(([r,e])=>[r.number,testCell(r.p),"AB"[r.p.ver],e.c,pl(e.o),pl(e.pts),e.max,p1(e.pct),e.grade,e.wrong.join(" ")])].map(r=>r.join(";")).join("\r\n")+"\r\n"],{type:"text/csv;charset=utf-8"}));
   const pdf=()=>save(`wyniki-${fn}.pdf`,toPDF(tablePens([...s.name].map(c=>badChar(c)?" ":c).join(""),`${today(s.t)}. Prace: ${S.R.length}. Średni wynik: ${p1(S.pct)}%. Średnia ocen: ${p1(S.gr)}.`,[{t:"Nr",x:16,b:1},{t:"Test",x:38},{t:"Wersja",x:78},{t:"Punkty",x:102},{t:"Procent",x:134},{t:"Ocena",x:165,b:1}],S.R.map(([r,e])=>[r.number,String(testCell(r.p)),"AB"[r.p.ver],`${pl(e.pts)}/${e.max}`,p1(e.pct)+"%",e.grade]),S.hard.length?["Najtrudniejsze zadania (liczba błędów):",...S.hard.map(h=>`${h.n}×  ${h.q.q}  (${h.q.correct})`)]:[]),s.name));
-  return`${bar(esc(s.name),null,"Listy")}<div class="bd" style="gap:10px">${waiting(s).length?`<p class="warn"><b>Do sprawdzenia: ${waiting(s).length}.</b> Tych kartek nie ma jeszcze w wynikach ani w plikach.</p>${btn("Sprawdź odłożone kartki","eye",()=>checkNext(s),"p")}`:""}${S.R.length?`<p>Prace: <b>${S.R.length}</b>. Średni wynik: <b>${p1(S.pct)}%</b>. Średnia ocen: <b>${p1(S.gr)}</b>.</p><small>Dotknij wiersza, żeby zobaczyć, poprawić albo usunąć wynik.</small>
+  return`${bar(esc(s.name),null,"Listy")}<div class="bd" style="gap:10px">${syClash(s)}${waiting(s).length?`<p class="warn"><b>Do sprawdzenia: ${waiting(s).length}.</b> Tych kartek nie ma jeszcze w wynikach ani w plikach.</p>${btn("Sprawdź odłożone kartki","eye",()=>checkNext(s),"p")}`:""}${S.R.length?`<p>Prace: <b>${S.R.length}</b>. Średni wynik: <b>${p1(S.pct)}%</b>. Średnia ocen: <b>${p1(S.gr)}</b>.</p><small>Dotknij wiersza, żeby zobaczyć, poprawić albo usunąć wynik.</small>
   <table><thead><tr><th>Nr</th><th>Punkty</th><th>Procent</th><th>Ocena</th></tr></thead><tbody>${S.R.map(([r,e])=>`<tr${act(()=>go("result",{sid:s.id,n:r.number}))}><td><button class="lk" aria-label="Uczeń nr ${r.number}">${r.number}</button></td><td>${pl(e.pts)}/${e.max}</td><td>${p1(e.pct)}%</td><td>${e.grade}</td></tr>`).join("")}</tbody></table>
   ${S.hard.length?`<details class="box"><summary style="min-height:44px;font-weight:700">Najtrudniejsze zadania</summary>${S.hard.map(h=>`<div><b>${h.n}×</b> ${esc(h.q.q)} → <b>${esc(h.q.correct)}</b></div>`).join("")}</details>`:""}`:"<p>Lista jest jeszcze pusta.</p>"}
   <div class="end"></div><div class="two">${S.R.length?btn("Zapisz do Excela (CSV)","dl",csv)+btn("Zapisz PDF","dl",pdf):""}</div><div class="two">${btn("Zmień nazwę","ed",async()=>{const n=await askText("Nazwa listy",s.name);if(n){s.name=n;saveSes(s);redo()}})}${btn("Usuń listę","bin",del)}</div>
@@ -655,7 +661,7 @@ SC.settings=()=>{const S=D.set,G=S.grades,ch=(i,d)=>{const lo=i?G[i-1]+1:1,hi=i<
   <label class="f"><span>Głośność: <span id="vt">${S.vol}</span>%</span><input type="range" min="10" max="100" step="10" value="${S.vol}"${inp((v)=>{S.vol=+v;$("vt").textContent=v;saveSet();clearTimeout(deb);deb=setTimeout(()=>playTone(S.tone,S.vol),200)})}></label>`:""}
   <h2 style="margin-top:10px">Wibracja</h2>${opt("ck",S.vib,S.vib?"Wibracja włączona":"Wibracja wyłączona","","",tg("vib"))}
   ${S.vib?vk.map(k=>opt("rd",S.vibp===k,VIBS[k][0],"",I("play"),()=>{S.vibp=k;saveSet();redo();if(!buzz(k))toast("To urządzenie nie obsługuje wibracji.")})).join(""):""}
-  <h2 style="margin-top:10px">Losowanie zadań</h2><label class="f">Ziarno losowania<input type="text" id="seed" maxlength="40" autocomplete="off" autocapitalize="none" spellcheck="false" value="${esc(S.seed)}"${inp(v=>{S.seed=v;saveSet()})}></label><small>Dowolna liczba lub słowo. Ziarno ustala, w jakiej kolejności zadania trafiają do kartkówek. Puste pole: za każdym razem losowo. Na drugim urządzeniu to samo ziarno powtórzy kartkówki tylko przy takiej samej ich historii; gotową kartkówkę przenieś kopią zapasową. Wydrukowane kartki i zapisane kartkówki się nie zmieniają.</small>
+  <h2 style="margin-top:10px">Losowanie zadań</h2><label class="f">Ziarno losowania<input type="text" id="seed" maxlength="40" autocomplete="off" autocapitalize="none" spellcheck="false" value="${esc(S.seed)}"${inp(v=>{S.seed=v;saveSet()})}></label><small>Wpisało się samo przy pierwszym uruchomieniu; możesz je zmienić na dowolne słowo lub liczbę. Ziarno ustala, w jakiej kolejności zadania trafiają do kartkówek. Puste pole: za każdym razem losowo. Na drugim urządzeniu to samo ziarno powtórzy kartkówki tylko przy takiej samej ich historii; gotową kartkówkę przenieś kopią zapasową. Wydrukowane kartki i zapisane kartkówki się nie zmieniają.</small>
   <h2 style="margin-top:10px">Kopia zapasowa</h2><p>Jeden plik ze wszystkim: własne zadania, zestawy, kartkówki, wyniki i ustawienia. Służy też do przeniesienia danych między komputerem a telefonem.</p>${btn("Zapisz kopię do pliku","dl",exportAll)}${btn("Wczytaj kopię z pliku","up",importAll)}
   <p class="mu">Wersja aplikacji: ${BUILD}${PWA?navigator.serviceWorker&&navigator.serviceWorker.controller?", działa bez internetu":"":", plik do otwierania z dysku"}</p>
   <div class="stick">${btn("Gotowe","ok",back,"p")}</div></div>`};
@@ -682,9 +688,10 @@ async function importAll(){
 }
 
 /* ================= start ================= */
-loadAll();applyText();
+loadAll();applyText();autoSeed();
 try{const s=history.state;if(s&&SC[s.name]&&!["camera","review","edit","qedit","setedit","import","manual"].includes(s.name))cur={name:s.name,a:s.a||{}};else history.replaceState({name:"home",a:{},d:0},"")}catch(e){}
-openBank().then(()=>{render(true);(window.requestIdleCallback||(f=>setTimeout(f,300)))(()=>{if(!locked)allQ()})});
+SC.sync=syScreen;syStart();
+openBank().then(()=>{render(true);syAskLink();(window.requestIdleCallback||(f=>setTimeout(f,300)))(()=>{if(!locked)allQ()})});
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persisted().then(p=>{if(!p)navigator.storage.persist()}).catch(()=>{});
 if(PWA&&"serviceWorker"in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").then(r=>{
   const ask=w=>{if(navigator.serviceWorker.controller)toast("Jest nowa wersja aplikacji.","Włącz",()=>{navigator.serviceWorker.addEventListener("controllerchange",()=>location.reload(),{once:true});w.postMessage("update")},8)};

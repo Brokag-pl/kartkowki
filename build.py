@@ -55,10 +55,12 @@ def published():
     h=(R/'index.html').read_text('utf8');m='<script type="application/json" id="bank">';i=h.index(m)+len(m)
     return h[i:h.index('</script>',i)]
 
+# adres serwera synchronizacji (server/); pusty = funkcja ukryta
+SYNC=os.environ.get('ATLAS_SYNC_URL',(R/'server/url.txt').read_text().strip() if (R/'server/url.txt').exists() else '').rstrip('/')
 def page(pwa):
     head='<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">' if pwa else '<link rel="icon" href="data:image/png;base64,'+base64.b64encode(icon('icon-64.png')).decode()+'">'
     h=rd('index.tpl.html')
-    for k,v in{'SELF':"'self'" if pwa else '','HEAD':head,'CSS':rd('app.css'),'FONT':json.dumps(font,ensure_ascii=False,separators=(',',':')).replace('<','\\u003c'),'PWA':'true' if pwa else 'false','READER':rd('reader.js'),'DRAW':rd('draw.js'),'DATA':rd('data.js'),'SOUND':rd('sound.js'),'APP':rd('app.js'),'TTFR':ttf['r'],'TTFB':ttf['b'],'LOGO':'icon-192.png' if pwa else datau('icon-192.png'),'BANK':(published() if os.environ.get('ATLAS_KEEP') else locked()) if pwa else bankjs}.items():
+    for k,v in{'SYNCSRC':SYNC,'SYNC':SYNC,'QR':rd('vendor/qrcode.js'),'SYNCJS':rd('sync.js'),'SELF':"'self'" if pwa else '','HEAD':head,'CSS':rd('app.css'),'FONT':json.dumps(font,ensure_ascii=False,separators=(',',':')).replace('<','\\u003c'),'PWA':'true' if pwa else 'false','READER':rd('reader.js'),'DRAW':rd('draw.js'),'DATA':rd('data.js'),'SOUND':rd('sound.js'),'APP':rd('app.js'),'TTFR':ttf['r'],'TTFB':ttf['b'],'LOGO':'icon-192.png' if pwa else datau('icon-192.png'),'BANK':(published() if os.environ.get('ATLAS_KEEP') else locked()) if pwa else bankjs}.items():
         h=h.replace(f'__{k}__',v)
     return h
 P=page(True);ver=hashlib.sha256(P.encode()).hexdigest()[:10]

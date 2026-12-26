@@ -1,5 +1,5 @@
 <!DOCTYPE html><html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'unsafe-inline' blob: __SELF__;style-src 'unsafe-inline';img-src data: blob: __SELF__;font-src data:;media-src blob: mediastream:;worker-src blob: __SELF__;manifest-src __SELF__;connect-src __SELF__">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'unsafe-inline' blob: __SELF__;style-src 'unsafe-inline';img-src data: blob: __SELF__;font-src data:;media-src blob: mediastream:;worker-src blob: __SELF__;manifest-src __SELF__;connect-src __SELF__ __SYNCSRC__">
 <title>Kartkówka 2.0</title><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#174a9c">__HEAD__
 <style>__CSS__</style></head><body>
 <div id="root"><div id="alarm" role="alert" hidden></div><div id="app"></div></div><div id="toast" role="status"></div><div id="dlgs"></div><div id="print"></div>
@@ -8,6 +8,6 @@
 <script type="application/json" id="bank">__BANK__</script>
 <script type="text/plain" id="ttf-r">__TTFR__</script><script type="text/plain" id="ttf-b">__TTFB__</script>
 <script>const FONTD=__FONT__;for(const k of["r","b"])Object.defineProperty(FONTD[k],"ttf",{get(){return document.getElementById("ttf-"+k).textContent}});
-const BUILD="__VER__",PWA=__PWA__,LOGO="__LOGO__";</script>
-<script>__DRAW__</script><script>__DATA__</script><script>__SOUND__</script><script>__APP__</script>
+const BUILD="__VER__",SYNC_URL="__SYNC__",PWA=__PWA__,LOGO="__LOGO__";</script>
+<script>__DRAW__</script><script>__DATA__</script><script>__QR__</script><script>__SYNCJS__</script><script>__SOUND__</script><script>__APP__</script>
 </body></html>

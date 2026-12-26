@@ -142,7 +142,20 @@ się ręcznie, dwa urządzenia powtórzą tę samą kartkówkę tylko przy tej s
 kopia zapasowa. Na innym urządzeniu niż to, na którym powstała kartkówka, wyniki pokazują „Test nr”
 z ramki, a nie datę z kartki. Sprawdzone w `test/test_archive.py`; na telefonie i wydruku jeszcze nie.
 
-## 23. Podręczniki
+## 23. Ziarno wpisuje się samo
+Zgłoszenie: ludzie sami ziarna nie wpiszą. Przy pierwszym uruchomieniu aplikacja wpisuje imię króla
+angielskiego i pięć cyfr. Własne ziarno sprzed aktualizacji zostaje, a skasowane przez nauczyciela
+nie wraca. Sprawdzone w `test/test_seed.py`.
+
+## 24. Komputer i telefon
+Zgłoszenie: dane mają się same synchronizować między komputerem a telefonem po wpisaniu kodu.
+Jest ekran „Komputer i telefon”: kod z 20 znaków albo kod QR, łączy się raz. Serwer (Cloudflare
+Worker z bazą D1, darmowy plan) dostaje tylko paczki zaszyfrowane na urządzeniu. Zmiany z obu
+urządzeń zrobione bez internetu scalają się po jednym wyniku; dwa różne wyniki tego samego ucznia
+pokazują się do wyboru, a skasowanie nigdy nie wygrywa z poprawką. Sprawdzone w `test/test_sync.py`
+na serwerze lokalnym i w Cloudflare; na prawdziwym telefonie jeszcze nie.
+
+## 25. Podręczniki
 Zgłoszenie: zamiast „Matura podst.” i „Matura rozsz.” ma być dział z nazwami podręczników.
 Przy wyborze materiału są teraz dwa przyciski: „Gramatyka” i „Podręczniki”. W „Podręcznikach” są
 guziki „Oxford matura podstawowa” i „Oxford matura rozszerzona”, a po wybraniu jej unity.
