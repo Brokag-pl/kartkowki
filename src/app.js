@@ -237,10 +237,13 @@ ${btn('Przygotuj kartkówkę<small>Wybierz zadania i wydrukuj</small>',"doc",()=
 /* ================= przygotowanie ================= */
 let PR=null;const openT=new Set();let draft=null;
 function prep(){if(!PR){const s=D.set.prep;PR={...s,subs:s.subs?s.subs.slice():null,num:nextNum(),setId:"",cls:"",fill:false};if(!PR.subs)PR.subs=[...new Set(live().filter(q=>q.topic==="present and past tenses"||q.topic==="conditionals"||q.topic==="passive").map(q=>q.topic+"|"+q.sub))]}return PR}
-SC.prep=()=>{const p=prep(),sets=Object.values(D.sets).sort((a,b)=>b.t-a.t);
+/* usunięcie zestawu nie rusza zadań ani zapisanych kartkówek (mają własne kopie zadań) */
+async function delSet(id,then){const s=D.sets[id];if(!s||!await dialog("Usunąć zestaw?",`<p>„${esc(s.name)}”</p><p>Zadania zostaną w bazie. Zapisane i wydrukowane kartkówki się nie zmienią.</p>`,[["Nie, zostaw","back",0,"p"],["Tak, usuń","bin",1,"del"]]))return;
+  delete D.sets[id];put("sets",D.sets);if(PR&&PR.setId===id)PR.setId="";then();toast("Zestaw usunięty.","Cofnij",()=>{D.sets[id]=s;put("sets",D.sets);redo()},6)}
+SC.prep=()=>{const p=prep(),sets=Object.values(D.sets).sort((a,b)=>b.t-a.t);if(p.setId&&!D.sets[p.setId])p.setId="";
   return`${bar("Przygotuj kartkówkę")}<div class="bd"><div><div class="step">Krok 1 z 3</div><h2>Jaka to ma być kartkówka?</h2></div>
   ${opt("rd",!p.setId,"Zadania z działów","Dobrane automatycznie, najpierw nieużywane","",()=>{p.setId="";redo()})}
-  ${sets.map(s=>opt("rd",p.setId===s.id,"Mój zestaw: "+esc(s.name),zad(s.ids.filter(id=>allQ().has(id)&&!isHid(id)).length),"",()=>{p.setId=s.id;redo()})).join("")}
+  ${sets.map(s=>`<div class="setrow">${opt("rd",p.setId===s.id,"Mój zestaw: "+esc(s.name),zad(s.ids.filter(id=>allQ().has(id)&&!isHid(id)).length),"",()=>{p.setId=s.id;redo()})}${btn("Usuń","bin",()=>delSet(s.id,redo),"",`aria-label="Usuń zestaw ${esc(s.name)}"`)}</div>`).join("")}
   <div class="two">${btn("Utwórz własny zestaw","plus",()=>go("setedit",{id:""}))}${p.setId?btn("Zmień ten zestaw","ed",()=>go("setedit",{id:p.setId})):""}</div>
   ${p.setId?"":`<h2 style="margin-top:8px">Poziom</h2>${seg(["B1","B2","Mieszany"],["B1","B2","mix"].indexOf(p.level),i=>{p.level=["B1","B2","mix"][i];redo()},"","Poziom")}`}
   <h2 style="margin-top:8px">Ile zadań na kartce?</h2>
@@ -347,8 +350,16 @@ function filters(F){const all=[...allQ().values()],T=topicTree(all),subs=F.t?[..
   ${sel("Dział",F.t,[["","wszystkie"],...T.map(([t])=>[t,tName(t)])],v=>{F.t=v;F.u="";F.n=30;redo()})}${F.t?sel("Poddział",F.u,[["","wszystkie"],...subs.map(s=>[s,sName(s)])],v=>{F.u=v;F.n=30;redo()}):""}
   <div class="two"><div style="flex:1 1 8rem">${sel("Poziom",F.l,[["","B1 i B2"],["B1","B1"],["B2","B2"]],v=>{F.l=v;F.n=30;redo()})}</div><div style="flex:1 1 8rem">${sel("Rodzaj",F.k,[["","wszystkie"],["c","zamknięte"],["o","otwarte"]],v=>{F.k=v;F.n=30;redo()})}</div></div>`}
 const qBody=q=>`${esc(q.q)}<br>→ <b>${esc(q.open?q.answers.join(" / "):rightTxt(q))}</b>${q.open?"":` <span class="mu">(błędne: ${esc(q.wrong.join(", "))})</span>`}<div class="src">${q.level}, ${esc(tName(q.topic))}${q.sub?" › "+esc(sName(q.sub)):""}<br>Źródło: ${esc(refT(q))}</div>`;
+/* zadania wczytane razem (jeden plik albo jedno wklejenie); starsze wpisy bez „imp” poznajemy po wspólnym czasie dodania */
+function imports(){const m=new Map(),b=bank();for(const q of Object.values(D.own)){if(b[q.id]||isHid(q.id))continue;const k=q.imp||q.t;if(!m.has(k))m.set(k,{t:k,name:q.impName||"",marked:!!q.imp,ids:[]});m.get(k).ids.push(q.id)}
+  return[...m.values()].filter(g=>g.marked||g.ids.length>1).sort((a,b)=>b.t-a.t)}
+const when=t=>`${today(t)}, ${clock(t)}`;
+async function delImport(g){const what=g.name?`z pliku „${esc(g.name)}”`:"dodane razem";
+  if(!await dialog("Usunąć te zadania?",`<p>${zad(g.ids.length)} ${what}, ${when(g.t)}.</p><p>Znikną z bazy i z zestawów. Zapisane i wydrukowane kartkówki się nie zmienią. Da się je przywrócić: „Pokaż: usunięte”.</p>`,[["Nie, zostaw","back",0,"p"],["Tak, usuń","bin",1,"del"]]))return;
+  hide(g.ids,true);redo();toast("Zadania usunięte z bazy.","Cofnij",()=>{hide(g.ids,false);redo()},6)}
+const importsBox=()=>{const a=imports();return a.length?`<h2>Wczytane z Excela</h2>${a.map(g=>`<div class="q"><b>${g.name?esc(g.name):"Dodane razem"}</b><div class="src">${when(g.t)}, ${zad(g.ids.length)}</div><div class="row">${btn("Usuń te zadania","bin",()=>delImport(g))}</div></div>`).join("")}<h2>Wszystkie zadania</h2>`:""};
 SC.base=()=>{const L=filt(FL,[...allQ().values()]);return`${bar("Baza zadań")}<div class="bd">${btn("Dodaj zadanie","plus",()=>go("qedit",{id:""}))}${btn("Dodaj wiele z Excela","up",()=>{IM=null;go("import")})}
-  ${filters(FL)}${sel("Pokaż",FL.v,[["","wszystkie aktywne"],["m","moje i zmienione"],["h","usunięte (do przywrócenia)"]],v=>{FL.v=v;FL.n=30;redo()})}
+  ${importsBox()}${filters(FL)}${sel("Pokaż",FL.v,[["","wszystkie aktywne"],["m","moje i zmienione"],["h","usunięte (do przywrócenia)"]],v=>{FL.v=v;FL.n=30;redo()})}
   <p>Znaleziono: <b>${L.length}</b></p>${L.slice(0,FL.n).map(q=>`<div class="q">${qBody(q)}<div class="row">${isHid(q.id)?btn("Przywróć","undo",()=>{hide([q.id],false);redo();toast("Zadanie przywrócone.")}):btn("Zmień","ed",()=>go("qedit",{id:q.id}))+btn("Usuń","bin",()=>{hide([q.id],true);redo();toast("Zadanie usunięte z bazy.","Cofnij",()=>{hide([q.id],false);redo()},6)})}</div></div>`).join("")}
   ${L.length>FL.n?btn("Pokaż więcej","list",()=>{FL.n+=30;redo()}):""}</div>`};
 let ED=null;
@@ -376,7 +387,7 @@ SC.setedit=a=>{if(!ST||ST.k!==a.id){const s=D.sets[a.id];ST={k:a.id,name:s?s.nam
   ${seg(["Szukaj zadań",`Wybrane (${ch.length})`],S.only?1:0,i=>{S.only=!!i;redo()},"","Widok")}${S.only?"":filters(S.F)+`<p>Znaleziono: <b>${L.length}</b>. Dotknij zadania, żeby je wybrać.</p>`}
   ${L.slice(0,S.only?999:S.F.n).map(q=>opt("ck",S.ids.has(q.id),esc(q.q),`${esc(q.open?"otwarte: "+q.answers[0]:rightTxt(q))}<br>${q.level}, ${esc(sName(q.sub||""))}. ${esc(refT(q))}`,"",()=>{S.ids.has(q.id)?S.ids.delete(q.id):S.ids.add(q.id);redo()})).join("")}
   ${!S.only&&L.length>S.F.n?btn("Pokaż więcej","list",()=>{S.F.n+=30;redo()}):""}
-  ${a.id?btn("Usuń ten zestaw","bin",()=>{const s=D.sets[a.id];delete D.sets[a.id];put("sets",D.sets);ST=null;if(PR)PR.setId="";back();toast("Zestaw usunięty.","Cofnij",()=>{D.sets[s.id]=s;put("sets",D.sets);redo()},6)}):""}
+  ${a.id?btn("Usuń ten zestaw","bin",()=>delSet(a.id,()=>{ST=null;back()})):""}
   <div class="stick"><p>Wybrano: <b>${c}</b> zamkniętych, <b>${o}</b> otwartych.</p>${btn("Zapisz zestaw","ok",()=>{if(!S.name.trim())return info("Podaj nazwę zestawu");if(c<5)return info("Za mało zadań",`Wybierz co najmniej 5 zadań zamkniętych. Teraz: ${c}. Bardzo podobne zadania (różniące się np. rzeczownikiem) liczą się jako jedno.`);
     const id=a.id||uidS();D.sets[id]={id,name:S.name.trim(),ids:[...S.ids],t:Date.now()};if(!put("sets",D.sets))return;ST=null;if(PR){PR.setId=id;PR.o=Math.min(PR.o,o);PR.n=Math.min(PR.n,c,maxClosed(PR.o))}back();toast("Zestaw zapisany.")},"p")}</div></div>`};
 
@@ -390,7 +401,7 @@ SC.import=()=>{if(!IM)IM={text:"",topic:"present and past tenses",level:"B1",res
     ${bad.slice(0,100).map(r=>`<div class="q"><b class="err">Wiersz ${r.row}: ${esc(r.err.join("; "))}</b><br>${esc(r.q.q||"(pusto)")}</div>`).join("")}
     ${ok.slice(0,20).map(r=>`<div class="q"><b>Wiersz ${r.row}</b>, ${r.q.open?"otwarte":"zamknięte"}<br>${qBody(r.q)}</div>`).join("")}${ok.length>20?`<p>…i jeszcze ${ok.length-20}.</p>`:""}
     ${dup.slice(0,20).map(r=>`<div class="q mu">Wiersz ${r.row}: powtórzone. ${esc(r.q.q)}</div>`).join("")}
-    <div class="stick">${btn(`Dodaj ${zad(ok.length)}`,"ok",()=>{const t=Date.now();ok.forEach(({q})=>{q.id="wl-"+uidS()+Math.floor(Math.random()*1e4);q.family=q.id;D.own[q.id]={...q,t}});QC=null;if(!put("own",D.own)){ok.forEach(({q})=>delete D.own[q.id]);return}IM=null;back();toast(`Dodano ${zad(ok.length)}.`)},"p",ok.length?"":"disabled")}</div>`}
+    <div class="stick">${btn(`Dodaj ${zad(ok.length)}`,"ok",()=>{const t=Date.now();ok.forEach(({q})=>{q.id="wl-"+uidS()+Math.floor(Math.random()*1e4);q.family=q.id;D.own[q.id]={...q,t,imp:t,impName:m.name.slice(0,80)}});QC=null;if(!put("own",D.own)){ok.forEach(({q})=>delete D.own[q.id]);return}IM=null;back();toast(`Dodano ${zad(ok.length)}.`)},"p",ok.length?"":"disabled")}</div>`}
   return`${bar("Zadania z Excela")}<div class="bd"><h2>1. Wypełnij plik Excel</h2><p>Pobierz wzór. Ma instrukcję i arkusz „Zadania”, w którym wpisuje się zadania.</p>${btn("Pobierz wzór pliku Excel","dl",()=>save("wzor-pytan.xlsx",makeBook(templateSheets(templateTree()))))}
   <h2>2. Otwórz wypełniony plik</h2>${btn("Otwórz plik .xlsx lub .csv","up",file)}
   <h2>Albo skopiuj i wklej</h2><p>W Excelu zaznacz wiersze, skopiuj i wklej tutaj. Kolumny: pytanie, poprawna, błędna 1, błędna 2, dział, poddział, poziom, wskazówka, źródło, błędna 3. Dwie poprawne przy błędnych odpowiedziach (wielokrotny wybór) oddziel średnikiem. Bez błędnych odpowiedzi powstanie zadanie otwarte.</p>

@@ -185,3 +185,10 @@ wybór, zadania maturalne z podręczników, próbka „Człowiek” (75 własnyc
 poprawkach (błędne klucze i zdania z dwiema dobrymi odpowiedziami; 9 niepewnych pominięto). Próbka
 i test są w tej samej zaszyfrowanej paczce co podręczniki. Nowe nagłówki: „niepasujące słowo” oraz
 zdania z jednym wspólnym słowem. Na telefonie i wydruku jeszcze niesprawdzone.
+
+## 29. Usuwanie własnych zestawów
+Zgłoszenie: nie widać, jak usunąć własny zestaw pytań (przycisk był schowany na dole ekranu zestawu).
+Przy każdym zestawie w kroku 1 jest teraz „Usuń” z pytaniem i „Cofnij”. Zadania wczytane razem
+z Excela mają w „Bazie zadań” swoją listę i przycisk „Usuń te zadania” (da się je przywrócić
+przez „Pokaż: usunięte”). Zapisane i wydrukowane kartkówki się nie zmieniają. Sprawdzone w testach;
+na telefonie nie.
