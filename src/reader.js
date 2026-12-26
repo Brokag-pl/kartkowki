@@ -315,7 +315,50 @@ function judge(row,ref,calm,multi){
   return{pick:multi?full.length?mask(full):-1:full.length===1?full[0]:-1,why,doubt:why!=="ok"&&why!=="blank",guess,off:row.off,f};
 }
 function crop(S,W,x0,y0,w,h,k){const o=new Uint8ClampedArray(w*k*h*k);for(let j=0;j<h*k;j++)for(let i=0;i<w*k;i++){const[a,b]=W(x0+i/k,y0+j/k);o[j*w*k+i]=S(a,b)}return{w:w*k,h:h*k,d:o}}
-function readBubbles(S,R,p){
+/* ---- druga para oczu: mała sieć (src/model.js) ---- */
+let NET=null;
+function netLoad(){
+  if(NET)return NET;const W=typeof NET_W!=="undefined"?NET_W:require("./model.js"),b=atob(W.d),q=new Int8Array(b.length);for(let i=0;i<b.length;i++)q[i]=b.charCodeAt(i);
+  let o=0,k=0;const take=n=>{const a=new Float32Array(n),s=W.s[k++];for(let i=0;i<n;i++)a[i]=q[o++]*s;return a};
+  /* [wejścia, wyjścia, bok filtra, krok, czy potem zmniejszyć o połowę] */
+  const conv=[[1,8,5,2,0],[8,16,3,1,1],[16,32,3,1,1],[32,32,3,1,0]].map(([ci,co,f,st,pool])=>({ci,co,f,st,pool,w:take(co*ci*f*f),b:take(co)}));
+  return NET={conv,d1:take(800*48),b1:take(48),d2:take(48*4),b2:take(4)};
+}
+/* wynik: prawdopodobieństwa [puste, zamalowane, skreślone, częściowe] dla obrazka 40x40 („ile tuszu”, 0..1) */
+function netRun(x){
+  const N=netLoad();let n=40;
+  for(const{ci,co,f,st,pool,w,b}of N.conv){
+    const m=((n+2*(f>>1)-f)/st|0)+1,o=new Float32Array(co*m*m);
+    for(let c=0;c<co;c++){const p=c*m*m;o.fill(b[c],p,p+m*m);
+      for(let d=0;d<ci;d++)for(let u=0;u<f;u++)for(let v=0;v<f;v++){const g=w[((c*ci+d)*f+u)*f+v],src=d*n*n;
+        const s0=v-(f>>1),i0=s0<0?Math.ceil(-s0/st):0,i1=Math.min(m,Math.floor((n-1-s0)/st)+1); // granice poza pętlą: tak jest kilka razy szybciej
+        for(let j=0;j<m;j++){const y=j*st+u-(f>>1);if(y<0||y>=n)continue;let z=src+y*n+i0*st+s0,t=p+j*m+i0;for(let i=i0;i<i1;i++,z+=st,t++)o[t]+=g*x[z]}}}
+    for(let i=0;i<o.length;i++)if(o[i]<0)o[i]=0;
+    if(pool){const h=m>>1,q=new Float32Array(co*h*h);for(let c=0;c<co;c++)for(let j=0;j<h;j++)for(let i=0;i<h;i++){const a=c*m*m+2*j*m+2*i;q[c*h*h+j*h+i]=Math.max(o[a],o[a+1],o[a+m],o[a+m+1])}x=q;n=h}
+    else{x=o;n=m}
+  }
+  const h=new Float32Array(48);for(let j=0;j<48;j++){let v=N.b1[j];for(let i=0;i<800;i++)v+=x[i]*N.d1[i*48+j];h[j]=v>0?v:0}
+  const l=[0,1,2,3].map(j=>{let v=N.b2[j];for(let i=0;i<48;i++)v+=h[i]*N.d2[i*4+j];return v}),top=Math.max(...l),e=l.map(v=>Math.exp(v-top)),sum=e.reduce((a,v)=>a+v);return e.map(v=>v/sum);
+}
+function inkPatch(S,cx,cy){
+  const v=new Float32Array(1600);for(let j=0;j<40;j++)for(let i=0;i<40;i++)v[j*40+i]=S(cx+(i-19.5)*.3,cy+(j-19.5)*.3)|0;
+  const o=Float32Array.from(v).sort(),paper=o[1279]+(o[1280]-o[1279])*.2,d=Math.max(paper,40);
+  for(let i=0;i<1600;i++){const t=(paper-v[i])/d*1.4;v[i]=t<0?0:t>1?1:t}return v;
+}
+/* Sieć porównuje się z czytnikiem rząd po rzędzie (x – wynik judge, y i xs – gdzie leżą kółka).
+   Pewny odczyt czytnika może tylko podważyć. Wątpliwy przyjmuje wyłącznie wtedy, gdy widzi jedno zamalowane, resztę pustą
+   i żadnego skreślenia; skreślenia i kropki zawsze zostają nauczycielowi, najwyżej z propozycją. */
+function second(S,W,y,xs,x){
+  if(x.why==="blank"||x.why==="lost")return x;
+  const sure=x.why==="ok",P=x.f.map((a,i)=>{
+    if(sure&&a.q<.03&&a.m<.15&&!a.x&&!a.st)return[1,0,0,0]; // wyraźnie puste: nie ma czego podważać, a klatka musi czytać się szybko
+    const[cx,cy]=W(xs[i],y);return netRun(inkPatch(S,cx+x.off[0],cy+x.off[1]))});
+  const top=P.map(p=>p.indexOf(Math.max(...p))),least=Math.min(...P.map(p=>Math.max(...p))),full=top.flatMap((c,i)=>c===1?[i]:[]),one=full.length===1&&!top.includes(3);
+  if(sure){return least>=.5&&String(full)!==String([x.pick])?{...x,why:"check",doubt:true,guess:x.pick,pick:-1}:x}
+  if(!one||least<.9)return x;
+  return least>=.99&&!top.includes(2)?{...x,why:"ok",doubt:false,guess:-1,pick:full[0]}:{...x,guess:full[0]};
+}
+function readBubbles(S,R,p,plain){ // plain: bez sieci, gdy dopiero wybieramy, gdzie leży kartka
   R=trust(R,p);
   const K=p.k||3,X=j=>optX(j,K),L=layoutOf(p),black=[...R].sort((a,b)=>b.good-a.good)[0].blk,seq=(n,f)=>Array.from({length:n},(_,i)=>f(i));
   const rings=(y,n,f)=>seq(n,i=>[f(i),y]),W=fitRings(S,warpBy(S,R),[...rings(TENS_Y,4,digX),...rings(UNIT_Y,10,digX),...L.rows.flatMap(r=>rings(r.c,K,X)),...L.orows.flatMap(r=>rings(r.by,5,ptX))]);
@@ -326,7 +369,8 @@ function readBubbles(S,R,p){
   /* na zaszumionym albo ciemnym zdjęciu „ramiona X” pojawiają się też przy pustych kółkach: wtedy o poprawce decyduje nauczyciel */
   const calm=A.flatMap(x=>x.f).filter(a=>a.q<.03&&a.m<.05&&a.x).length===0;
   const sure=t.why==="ok"&&u.why==="ok",number=sure||(t.pick>=0&&u.pick>=0)?t.pick*10+u.pick:t.why==="blank"&&u.pick>0?u.pick:0;
-  const a=A.map(x=>judge(x,ref,calm,!!p.m)),o=L.orows.map(r=>judge(bubbles(S,W,r.by,seq(5,ptX),black,2),ref)),crops={};
+  /* sieć uczyła się na trzech odpowiedziach z jedną poprawną; przy czterech i przy wielokrotnym wyborze decyduje sam czytnik */
+  const a=A.map((x,i)=>{const j=judge(x,ref,calm,!!p.m);return !plain&&K===3&&!p.m?second(S,W,L.rows[i].c,seq(K,X),j):j}),o=L.orows.map(r=>{const j=judge(bubbles(S,W,r.by,seq(5,ptX),black,2),ref);return plain?j:second(S,W,r.by,seq(5,ptX),j)}),crops={};
   a.forEach((x,i)=>{if(x.why!=="ok")crops[i]=crop(S,W,X(0)-5,L.rows[i].c-4.6,198-(X(0)-5),9,4)});
   o.forEach((x,i)=>{if(x.why!=="ok")crops["o"+i]=crop(S,W,133,L.orows[i].by-7.5,65,11,4)});
   if(!sure||!number)crops.num=crop(S,W,100,34,98,19,4);
@@ -363,12 +407,12 @@ function readCard(g,w,h,forced){
         const c=[0,1,2,3].map(i=>full[(i+rot)%4]),H=homography(CORNERS,c);if(!H)continue;
         const S=sampler(g,w,h,H);if(!forced&&structure(S)<.3)continue;if(!seen)seen=c;
         const R=[0,1,2,3].map(s=>readSide(S,s));
-        const fp=forced?decodeFrame(R):null;if(forced&&!(fp&&cornersOk(R,fp))){const b=readBubbles(S,R,forced),v=b.seen*4+agree(R,forced)+R.reduce((a,x)=>a+x.good,0);if(!bestF||v>bestF.v)bestF={v,b,c};continue}
+        const fp=forced?decodeFrame(R):null;if(forced&&!(fp&&cornersOk(R,fp))){const b=readBubbles(S,R,forced,true),v=b.seen*4+agree(R,forced)+R.reduce((a,x)=>a+x.good,0);if(!bestF||v>bestF.v)bestF={v,b,c,S,R};continue}
         const p=fp||decodeFrame(R);if(!p||!cornersOk(R,p))continue;if(got){got.two=true;return got}
         got=Object.assign({ok:true,corners:c,sides:R.map(x=>+x.good.toFixed(2)),pass},p,readBubbles(S,R,p));gq=q;break;
       }
     }
-    if(got)return got;if(bestF&&bestF.b.seen>.7)return Object.assign({ok:true,corners:bestF.c,forced:true},forced,bestF.b);
+    if(got)return got;if(bestF&&bestF.b.seen>.7)return Object.assign({ok:true,corners:bestF.c,forced:true},forced,readBubbles(bestF.S,bestF.R,forced));
   }
   let m=0,hi=0;for(let i=0;i<sg.length;i++){m+=sg[i]}m/=sg.length;const hist=new Uint32Array(256);for(let i=0;i<sg.length;i++)hist[sg[i]]++;for(let v=255,c=0;v>=0;v--){c+=hist[v];if(c>sg.length*.05){hi=v;break}}
   return{ok:false,corners:seen,why:hi<85?"dark":seen?"blur":"corners",light:hi};
