@@ -78,9 +78,14 @@ const HEADC={
   C:{h:"Uzupełnij zdanie warunkowe",e:"If it rains, we ___ at home. @ will stay"},
   F:{h:"Wybierz właściwą formę",e:"She wants ___ a doctor. @ to be"},
   W:{h:"Wybierz wyraz, który pasuje do zdania",e:"She is good ___ maths. @ at"},
-  M:{h:"Dokończ minidialog",e:"– Thank you! – ___ @ You're welcome."}};
+  O:{h:"Wybierz słowo, które nie pasuje do pozostałych",e:""},
+  M:{h:"Dokończ minidialog",e:"– Thank you! – ___ @ You're welcome."},
+  P:{h:"Wybierz odpowiedź o tym samym znaczeniu",e:"We'd better go. @ should"},
+  N:{h:"Wybierz tłumaczenie fragmentu w nawiasie",e:"I (lubię) ___ tea. @ like"}};
 /* nagłówek zadań otwartych, gdy wśród nich są parafrazy i słowotwórstwo */
 const HEAD_X={h:"Uzupełnij, używając wyrazu z nawiasu",e:"I'd ___ (RATHER) go. @ rather"};
+/* pary i trójki zdań stoją wśród zadań z wyrażeniem w nawiasie, więc nagłówek obejmuje oba rodzaje */
+const PAIRS="Jedno słowo do kilku zdań",HEAD_P={h:"Uzupełnij po angielsku (kilka zdań w zadaniu: to samo słowo)",e:"It’s ___. / Switch on the ___. @ light"};
 const OTYPES=["polish_phrase","verb_form","translation"];
 const HEADO=[
   {h:"Wpisz po angielsku wyrażenie z nawiasu w odpowiedniej formie",e:"She ___ (czytać książkę) now. @ is reading a book"},
@@ -88,8 +93,10 @@ const HEADO=[
   {h:"Przetłumacz zdanie na angielski",e:"„Mam psa.” @ I have a dog."}];
 const ONAME=["Polskie wyrażenie w nawiasie","Czasownik w nawiasie","Tłumaczenie zdania"];
 /* mieszczenie tekstu; null = nie zmieści się czytelnie */
-function fitQ(t){for(const z of[4.1,4,3.9,MINZ])if(tw(t,z)<=73)return{z,l:[t]};const l=wrap(t,73,MINZ);return l.length<=2&&l.every(x=>tw(x,MINZ)<=73)?{z:MINZ,l}:null}
-function fitO(t){const l=wrap(t,25.7,MINZ);return l.length<=2&&l.every(x=>tw(x,MINZ)<=25.7)?l:null}
+/* szerokość treści zadania i jednej odpowiedzi zależy od liczby odpowiedzi k */
+const QW=k=>k===4?54:73,OW=k=>k===4?22.3:25.7,LET="ABCD";
+function fitQ(t,k){const w=QW(k);for(const z of[4.1,4,3.9,MINZ])if(tw(t,z)<=w)return{z,l:[t]};const l=wrap(t,w,MINZ);return l.length<=2&&l.every(x=>tw(x,MINZ)<=w)?{z:MINZ,l}:null}
+function fitO(t,k){const w=OW(k),l=wrap(t,w,MINZ);return l.length<=2&&l.every(x=>tw(x,MINZ)<=w)?l:null}
 const gapO=t=>t.replace(/_{2,}/g,GAP);
 function fitOpen(t){t=gapO(t);for(const z of[4,3.9,3.8,MINZ])if(tw(t,z)<=173)return{z,l:[t]};
   const l=wrap(t,173,MINZ);if(l.length===2&&tw(l[1],MINZ)<=106)return{z:MINZ,l};return null}
@@ -100,12 +107,18 @@ const zad=n=>`${n} ${pln(n,"zadanie","zadania","zadań")}`;
    Q.num to numer w ramce kartki (dla skanera), nadawany automatycznie. */
 const plDate=iso=>iso.split("-").reverse().join(".");
 const quizName=Q=>Q.d?`${plDate(Q.d)}, nr ${Q.dn}`:`Test nr ${Q.num}`;
+/* dobre odpowiedzi zadania: zwykle jedna, przy wielokrotnym wyborze kilka */
+const rights=q=>[q.correct,...(q.also||[])],allOpts=q=>[...rights(q),...q.wrong],rightTxt=q=>rights(q).join(", ");
+/* odpowiedź ucznia i klucz: przy jednej dobrej numer kółka, przy wielokrotnym wyborze maska bitowa */
+const letters=(x,m)=>x<0?"–":m?[...LET].filter((_,j)=>x>>j&1).join(""):LET[x];
+const picked=(x,m,opts)=>m?opts.filter((_,j)=>x>>j&1).join(", "):opts[x];
 /* quiz (zamrożony) + wersja -> dane do kodu i rysowania */
 function versionView(Q,ver){
   const V=Q.v[ver];
-  return{closed:V.c.map(([i,perm])=>{const q=Q.closed[i],all=[q.correct,...q.wrong];return{q,opts:perm.map(j=>all[j]),good:perm.indexOf(0)}}),open:V.o.map(i=>Q.open[i])};
+  return{closed:V.c.map(([i,perm])=>{const q=Q.closed[i],all=allOpts(q),nr=rights(q).length;return{q,opts:perm.map(j=>all[j]),good:Q.m?perm.reduce((m,j,at)=>j<nr?m|1<<at:m,0):perm.indexOf(0)}}),open:V.o.map(i=>Q.open[i])};
 }
-const payloadOf=(Q,ver)=>({num:Q.num,ver,n:Q.closed.length,g:Q.g,o:Q.o,ex:Q.ex,key:versionView(Q,ver).closed.map(c=>c.good),uid:Q.uid});
+/* k i m tylko na nowych kartkach, żeby dane starych kartkówek się nie zmieniły */
+const payloadOf=(Q,ver)=>({num:Q.num,ver,n:Q.closed.length,g:Q.g,o:Q.o,ex:Q.ex,key:versionView(Q,ver).closed.map(c=>c.good),uid:Q.uid,...(Q.k===4&&{k:4}),...(Q.m&&{m:1})});
 /* o: liczba zadań otwartych albo ich podział na trzy rodzaje */
 const nOpen=o=>Array.isArray(o)?o[0]+o[1]+o[2]:o||0,maxPts=(n,o)=>n+2*nOpen(o);
 function drawCard(pen,Q,ver,ox,oy,fill){
@@ -116,21 +129,22 @@ function drawCard(pen,Q,ver,ox,oy,fill){
   pen.text(196,26.5,"AB"[ver],9,{b:1,a:"e"});pen.text(187,26,"wersja",3.8,{a:"e"});
   const gap=Q.d?"  |  ":"   |   ",sub=`${quizName(Q)}${gap}poziom ${Q.level==="mix"?"B1/B2":Q.level}${gap}razem ${maxPts(P.n,P.o)} pkt`;pen.text(14,32.6,sub,Q.d?Math.min(3.9,3.9*85/tw(sub,3.9)):3.9); // obok stoi „Twój numer”
   pen.text(14,40.5,"Klasa: ..............   Data: .......................",4);
-  pen.text(14,48.6,"Zamaluj jedno:",3.6);pen.circ(41.5,47.3,2.4,{f:"#000"});
-  pen.text(47,48.6,"Pomyłka?",3.6,B);pen.circ(68,47.3,2.4,{f:"#000"});pen.line(63.8,44.1,72.2,50.5,.8);pen.line(72.2,44.1,63.8,50.5,.8);pen.text(74,48.6,"i zamaluj inne",3.6);
+  pen.text(14,48.6,P.m?"Zamaluj dwie:":"Zamaluj jedno:",3.6);pen.circ(41.5,47.3,2.4,{f:"#000"});
+  pen.text(47,48.6,"Pomyłka?",3.6,B);pen.circ(68,47.3,2.4,{f:"#000"});pen.line(63.8,44.1,72.2,50.5,.8);pen.line(72.2,44.1,63.8,50.5,.8);pen.text(74,48.6,P.m?"i zamaluj inną":"i zamaluj inne",3.6);
   pen.text(102,31.4,"Twój numer z dziennika",3.9,B);
   [[TENS_Y,4,"dziesiątki",0],[UNIT_Y,10,"jedności",1]].forEach(([y,n,name,u])=>{pen.text(102,y+1.2,name,3.8);
     for(let d=0;d<n;d++){bub(digX(d),y,fill&&fill.number>=0&&(u?fill.number%10:fill.number/10|0)===d);pen.text(digX(d),y-3.7,d,3.8,{a:"m"})}});
   const band=(y,a,b)=>{pen.rect(14,y,182,7,{f:"#23303d"});pen.text(16.5,y+4.9,a,4.2,{b:1,f:"#ffffff"});pen.text(193.5,y+4.9,b,3.8,{a:"e",f:"#ffffff"})};
-  const head=(H,o)=>{pen.rect(14,o.y,182,o.h,{f:"#e6eaef"});pen.text(16.5,o.y+4.7,H.h,4,B);if(!Q.ex)return;const p=tw("Przykład:",MINZ)+2,w=p+rich(pen,0,0,H.e,MINZ,1,1),two=o.h>8,x=two?16.5:193.5-w,y=o.y+(two?9.3:4.7);pen.text(x,y,"Przykład:",MINZ);rich(pen,x+p,y,H.e,MINZ,1)};
-  band(L.band1,"Część 1. Zadania zamknięte",`${zad(P.n)} po 1 pkt`);
-  L.heads.forEach((o,i)=>head(Q.heads[i],o));
+  const head=(H,o)=>{pen.rect(14,o.y,182,o.h,{f:"#e6eaef"});pen.text(16.5,o.y+4.7,H.h,4,B);if(!Q.ex||!H.e)return;const p=tw("Przykład:",MINZ)+2,w=p+rich(pen,0,0,H.e,MINZ,1,1),two=o.h>8,x=two?16.5:193.5-w,y=o.y+(two?9.3:4.7);pen.text(x,y,"Przykład:",MINZ);rich(pen,x+p,y,H.e,MINZ,1)};
+  if(P.m)band(L.band1,"Część 1. W każdym zadaniu dwie dobre odpowiedzi",`${zad(P.n)} po 1 pkt za obie dobre`);
+  else band(L.band1,"Część 1. Zadania zamknięte",`${zad(P.n)} po 1 pkt`);
+  L.heads.forEach((o,i)=>head(P.m?{h:Q.heads[i].h}:Q.heads[i],o)); // przykład z jedną odpowiedzią myliłby przy dwóch
   const lines=(x,c,l,z)=>{const g=Math.min(4.3,L.rh/2-.3),d=l.length>1&&L.rh<8.2?1:1.3;l.forEach((t,i)=>pen.text(x,c+d+(i-(l.length-1)/2)*g,t,z))};
-  L.rows.forEach((r,k)=>{const it=V.closed[k],f=fitQ(it.q.q)||{z:MINZ,l:wrap(it.q.q,73,MINZ).slice(0,2)};
+  const K=Q.k||3;L.rows.forEach((r,k)=>{const it=V.closed[k],f=fitQ(it.q.q,K)||{z:MINZ,l:wrap(it.q.q,QW(K),MINZ).slice(0,2)};
     if(!r.first)pen.line(14,r.y,196,r.y,.2,"#cccccc");pen.text(20.5,r.c+1.3,k+1+".",3.9,{b:1,a:"e"});lines(22.5,r.c,f.l,f.z);
-    it.opts.forEach((t,j)=>{bub(optX(j),r.c,fill&&fill.answers[k]===j);lines(optX(j)+3.5,r.c,fitO("ABC"[j]+") "+t)||["ABC"[j]+") "+t],MINZ)})});
+    it.opts.forEach((t,j)=>{const x=optX(j,K),a=fill?fill.answers[k]:-1,s=LET[j]+") "+t;bub(x,r.c,Q.m?a>0&&!!(a>>j&1):a===j);lines(x+3.5,r.c,fitO(s,K)||[s],MINZ)})});
   if(P.o){band(L.band2,"Część 2. Zadania otwarte",`${zad(nOpen(P.o))} po 0–2 pkt; pola „Punkty” wypełnia nauczyciel`);
-    L.oheads.forEach(o=>head(o.t===1&&Q.ox?HEAD_X:HEADO[o.t],o));
+    L.oheads.forEach(o=>head(o.t===0&&Q.oh?HEAD_P:o.t===1&&Q.ox?HEAD_X:HEADO[o.t],o));
     L.orows.forEach((r,i)=>{const q=V.open[i],f=fitOpen(q.q)||{z:MINZ,l:wrap(gapO(q.q),173,MINZ)},b=r.y+L.oh;
       if(!r.first)pen.line(14,r.y,196,r.y,.2,"#cccccc");pen.text(20.5,r.y+5,P.n+i+1+".",3.9,{b:1,a:"e"});f.l.slice(0,2).forEach((t,j)=>pen.text(22.5,r.y+4.8+j*4.2,t,f.z));
       pen.arrow(16,b-3.2,8);pen.line(27,b-1.2,130,b-1.2,.3);pen.rect(134,b-10.45,62,10.2,{r:1.2,f:"#ffffff",s:"#23303d",sw:.4});pen.text(136,r.by,"Punkty:",3.8,B);
@@ -145,7 +159,8 @@ function keyPens(Q){
   for(const ver of[0,1]){
     const V=versionView(Q,ver),x=ver?154:12;let pg=0,y=30,p=need(0);p.text(x,y,"Wersja "+"AB"[ver],5.2,{b:1});y+=6.5;
     const nl=(h)=>{if(y+h>203){p=need(++pg);y=30}};
-    V.closed.forEach((c,i)=>{const t=c.q.q.replace(/_{2,}/,"___"),l=wrap(t,78,3.3),w=wrap(c.q.correct,36,3.4,1),hh=Math.max(l.length,w.length)*3.9+1.2;nl(hh);p.text(x+6,y,i+1+".",3.5,{b:1,a:"e"});p.text(x+8,y,"ABC"[c.good],4,{b:1});l.forEach((s,j)=>p.text(x+13,y+j*3.9,s,3.3));
+    const qx=Q.m?20:13;
+    V.closed.forEach((c,i)=>{const t=c.q.q.replace(/_{2,}/,"___"),l=wrap(t,91-qx,3.3),w=wrap(rightTxt(c.q),36,3.4,1),hh=Math.max(l.length,w.length)*3.9+1.2;nl(hh);p.text(x+6,y,i+1+".",3.5,{b:1,a:"e"});p.text(x+8,y,letters(c.good,Q.m),4,{b:1});l.forEach((s,j)=>p.text(x+qx,y+j*3.9,s,3.3));
       w.forEach((s,j)=>p.text(x+94,y+j*3.9,s,3.4,{b:1}));y+=hh});
     if(V.open.length){y+=2;nl(12);p.text(x,y,"Zadania otwarte: przykładowe poprawne odpowiedzi",3.9,{b:1});y+=5;
       V.open.forEach((q,i)=>{const a=wrap(q.q.replace(/_{2,}/,"___"),118,3.3),b=wrap(q.answers.join("  /  "),110,3.6,1);nl(a.length*3.9+b.length*4.2+2);p.text(x+6,y,V.closed.length+i+1+".",3.5,{b:1,a:"e"});a.forEach(s=>{p.text(x+8,y,s,3.3);y+=3.9});

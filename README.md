@@ -6,9 +6,18 @@ Baza pytań jest dostępna po podaniu hasła.
 
 Materiał: „Gramatyka” (B1/B2) oraz „Podręczniki”: Oxford matura podstawowa i rozszerzona,
 każdy po 14 unitów (słownictwo, minidialogi, fragmenty zdań, transformacje i gramatyka do unitu).
+Zadania zamknięte mają 3 albo 4 odpowiedzi; można też wybrać wielokrotny wybór (dokładnie dwie dobre, punkt za obie).
+
+Zadania z własnych podręczników nauczyciela mogą przychodzić osobną zaszyfrowaną paczką z serwera
+[server-books/](server-books/) (adres w `server-books/url.txt`, pusty plik ukrywa funkcję). Paczkę tworzy
+`ATLAS_PASS=… python3 tools/books.py zadania.json`; pliku z zadaniami nie ma w repozytorium.
 
 **Liczba zadań:** od 5 do 20 zamkniętych i do 5 otwartych (jedno otwarte zajmuje miejsce dwóch
 zamkniętych).
+
+**Odpowiedzi:** 3 albo 4 do wyboru. Po włączeniu „Wielokrotnego wyboru” w każdym zadaniu zamkniętym
+dobre są dokładnie dwie, a punkt jest tylko za obie i żadnej złej. Gdy uczeń zamaluje inną liczbę
+kółek niż dwa, aplikacja zapyta nauczyciela. Kartki wydrukowane wcześniej skanują się jak dotąd.
 
 **Pomyłka na kartce:** skreśl zamalowane kółko dużym X, tak żeby wystawał poza nie,
 i zamaluj właściwe. Gdy X nie jest wyraźny, aplikacja zapyta nauczyciela.
@@ -41,7 +50,9 @@ Puste pole oznacza zwykłe losowanie.
 „Baza zadań i import z Excela” → „Dodaj wiele z Excela” → „Pobierz wzór pliku Excel”. Plik ma
 arkusz z instrukcją, arkusz „Zadania” do wypełnienia (z listami wyboru działu, poddziału i poziomu),
 przykłady i spis działów. Po wypełnieniu otwiera się go na tym samym ekranie. Aplikacja wczytuje
-arkusz „Zadania”; pliki według starego wzoru też się wczytują.
+arkusz „Zadania”; pliki według starego wzoru też się wczytują. Ostatnia kolumna „Błędna 3” pozwala
+użyć zadania na kartce z 4 odpowiedziami; dwie poprawne oddzielone średnikiem (przy wypełnionych
+błędnych) dają zadanie wielokrotnego wyboru.
 
 ## Listy wyników
 Czysta kartka zapisuje się sama i aparat od razu czeka na następną. Kartka z wątpliwym

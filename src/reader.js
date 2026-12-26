@@ -4,7 +4,8 @@
 "use strict";
 const FMT=1,NB=82,CORNERS=[[12,12],[198,12],[198,285],[12,285]];
 const DASH={t:.85,s:1.8,l:4.2};           // grubość, krótka, długa
-const digX=d=>127+d*7.3,optX=j=>100+j*33.2,ptX=m=>154.5+m*9.2,TENS_Y=39.9,UNIT_Y=49.3;
+/* k = liczba odpowiedzi w zadaniu zamkniętym; cztery stoją gęściej i zaczynają się bardziej w lewo */
+const digX=d=>127+d*7.3,optX=(j,k)=>k===4?80.8+j*29.8:100+j*33.2,ptX=m=>154.5+m*9.2,TENS_Y=39.9,UNIT_Y=49.3;
 const BOTTOM=279.2;
 
 /* ---- układ karty ---- */
@@ -36,7 +37,39 @@ function rng(a){return()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Ma
 const PN=[11,23,37,53].map(s=>{const r=rng(s*7919);return Array.from({length:NB},()=>r()<.5?0:1)});
 function crc14(b){let c=0x2A5B;for(const x of b){const f=(c>>13&1)^x;c=c<<1&0x3FFF;if(f)c^=0x0805}return c}
 const F=[["fmt",2],["num",10],["ver",1],["cl",9],["ol",5],["ex",1],["k1",16],["k2",16],["uid",8]];
+/* nowy format (4 odpowiedzi albo wielokrotny wybór): jedno słowo 82 bitów nie mieści klucza, więc są dwa.
+   Słowo A jest na górze i dole, słowo B po bokach; fmt=0 odróżnia je od starych kartek. Klucz przy wielokrotnym
+   wyborze to maska dobrych odpowiedzi (1 = A, 2 = B, 4 = C, 8 = D). Jeden bit zostaje wolny. */
+const NG=[];for(let n=5;n<=20;n++)for(let a=1;a<=n;a++)for(let b=0;b<=n-a;b++){if(!b&&a<n)continue;NG.push([n,[a,b,n-a-b]])}
+const OC=[null];for(let s=1;s<=5;s++)for(let p=0;p<=s;p++)for(let v=0;v<=s-p;v++)OC.push([p,v,s-p-v]);
+const ext=p=>p.k===4||!!p.m,radix=(k,m)=>BigInt(m?(1<<k)-1:k),HALF=54;
+const bin=(v,w)=>{const o=[];for(let i=w-1;i>=0;i--)o.push(Number(BigInt(v)>>BigInt(i)&1n));return o};
+const num=b=>b.reduce((a,x)=>a*2+x,0),big=b=>b.reduce((a,x)=>a*2n+BigInt(x),0n),seal=b=>b.concat(bin(crc14(b),14));
+function encode2(p){
+  const k=p.k||3,m=p.m?1:0,R=radix(k,m),ng=NG.findIndex(c=>c[0]===p.n&&same(c[1],p.g)),o=OC.findIndex(x=>same(x,p.o||null));
+  if(ng<0||o<0||p.num<1||p.num>1023||p.key.length!==p.n||p.key.some(x=>!(x>=m&&x<m+Number(R))))throw Error("Nieprawidłowy układ karty");
+  let key=0n;for(let i=0;i<20;i++)key=key*R+BigInt(i<p.n?p.key[i]-m:0);
+  const body=[...bin(p.uid&255,8),k===4?1:0,m,p.ex?1:0,...bin(ng,11),...bin(o,6),...bin(key,79),0];
+  return[0,1].flatMap(h=>seal([0,0,h,...bin(p.num,10),p.ver,...body.slice(h*HALF,h*HALF+HALF)]));
+}
+/* jedno słowo: {part,num,ver,body,bits} albo null */
+function word(b){
+  const d=b.slice(0,NB-14);if(d[0]||d[1]||crc14(d)!==num(b.slice(NB-14,NB)))return null;
+  return{part:d[2],num:num(d.slice(3,13)),ver:d[13],body:d.slice(14),bits:b};
+}
+function join(A,B){
+  if(!A||!B||A.part!==0||B.part!==1||A.num!==B.num||A.ver!==B.ver||!A.num)return null;
+  const d=A.body.concat(B.body),k=d[8]?4:3,m=d[9],R=radix(k,m),ng=NG[num(d.slice(11,22))],o=OC[num(d.slice(22,28))];
+  if(!ng||o===undefined||k===3&&!m||d[107])return null;
+  let x=big(d.slice(28,107));const key=[];for(let i=0;i<20;i++){key.unshift(Number(x%R));x/=R}
+  const[n,g]=ng;if(x||key.slice(n).some(Boolean))return null;
+  const p={num:A.num,ver:A.ver,n,g,o,ex:!!d[10],key:key.slice(0,n).map(v=>v+m),uid:num(d.slice(0,8))};
+  if(k===4)p.k=4;if(m)p.m=1;return p;
+}
+/* bity każdego z czterech boków */
+const sidesOf=e=>[0,1,2,3].map(s=>e.length>NB?e.slice(s%2*NB,s%2*NB+NB):e);
 function encode(p){
+  if(ext(p))return encode2(p);
   const k=p.key.concat(Array(20-p.key.length).fill(0)),t=a=>a.reduce((s,x)=>s*3+x,0);
   let fmt=FMT,cl=CL.findIndex(c=>c[0]===p.n&&same(c[1],p.g)),ol=OL.findIndex(o=>same(o,p.o||null));
   if(cl<0||ol<0){const i=CXI.get(JSON.stringify([p.n,p.g,p.o||null]));if(i!==undefined){fmt=2+(i>>14);cl=i>>5&511;ol=i&31}}
@@ -46,6 +79,7 @@ function encode(p){
   const c=crc14(b);for(let i=13;i>=0;i--)b.push(c>>i&1);return b;
 }
 function decode(b){
+  if(b.length>NB)return join(word(b.slice(0,NB)),word(b.slice(NB)));
   const d=b.slice(0,NB-14);let c=0;for(let i=NB-14;i<NB;i++)c=c*2+b[i];if(crc14(d)!==c)return null;
   const v={};let i=0;for(const[n,w]of F){v[n]=0;for(let j=0;j<w;j++)v[n]=v[n]*2+d[i++]}
   const x=v.fmt===FMT?CL[v.cl]&&v.ol<OL.length&&[...CL[v.cl],OL[v.ol]]:v.fmt>FMT&&CX[(v.fmt-2)*16384+v.cl*32+v.ol];
@@ -58,7 +92,7 @@ function decode(b){
 const M0=20.2,M1=189.8,N0=20.2,N1=276.8,PX=(M1-M0)/(NB-1),PY=(N1-N0)/(NB-1);
 const SIDES=[[M0,9.9,PX,0,PX],[200.1,N0,0,PY,PY],[M1,287.1,-PX,0,PX],[9.9,N1,0,-PY,PY]];
 function dashes(bits){
-  const o=[];SIDES.forEach(([x,y,dx,dy],s)=>{for(let i=0;i<NB;i++){const L=bits[i]^PN[s][i]?DASH.l:DASH.s,cx=x+dx*i,cy=y+dy*i;
+  const o=[],sb=sidesOf(bits);SIDES.forEach(([x,y,dx,dy],s)=>{for(let i=0;i<NB;i++){const L=sb[s][i]^PN[s][i]?DASH.l:DASH.s,cx=x+dx*i,cy=y+dy*i;
     o.push(dx?[cx-DASH.t/2,cy-L/2,DASH.t,L]:[cx-L/2,cy-DASH.t/2,L,DASH.t])}});return o;
 }
 
@@ -150,7 +184,22 @@ function readSide(S,s){
   return{bits,good:good/NB,med,D,blk:blk.sort((p,q)=>p-q)[NB>>2]};
 }
 const SUB=[[0,1,2,3],[0],[1],[2],[3],[0,1,2],[0,1,3],[0,2,3],[1,2,3],[0,1],[0,2],[0,3],[1,2],[1,3],[2,3]];
-function decodeFrame(R){
+function decodeFrame(R){return decodeOld(R)||decodeNew(R)}
+/* słowo z pary boków (0: góra i dół, 1: lewy i prawy) */
+function readWord(R,h){
+  const C=new Map(),pair=[R[h],R[h+2]];
+  for(const sub of[[h,h+2],[h],[h+2]]){
+    const v=new Float32Array(NB);let zero=0;for(const s of sub)for(let i=0;i<NB;i++)v[i]+=R[s].bits[i];
+    for(let i=0;i<NB;i++)if(!v[i])zero++;if(zero>3)continue;
+    const w=word(Array.from(v,x=>x>0?1:0));if(!w||w.part!==h)continue;const k=w.bits.join("");if(C.has(k)){C.get(k).hits++;continue}
+    let ok=0,n=0,sides=0;for(const r of pair){let a=0,m=0;for(let i=0;i<NB;i++)if(Math.abs(r.bits[i])>.5){m++;if(r.bits[i]>0===!!w.bits[i])a++}ok+=a;n+=m;if(m>=NB*.6&&a>=m*.96)sides++}
+    if(n<NB*.6||ok/n<=.82)continue;C.set(k,{w,sides,hits:1});
+  }
+  const c=[...C.values()].sort((a,b)=>b.sides-a.sides||b.hits-a.hits);
+  return!c.length||c[1]&&c[1].sides>=c[0].sides||!c[0].sides&&c[0].hits<2?null:c[0].w;
+}
+function decodeNew(R){return join(readWord(R,0),readWord(R,1))}
+function decodeOld(R){
   if(R.filter(r=>r.good>.3).length<1)return null;
   /* Suma kontrolna (14 bitów) przy wielu próbach czasem przepuszcza zły kod. Dlatego sprawdzamy wszystkie zestawy boków: różne wyniki albo sprzeciw pozostałych boków = brak odczytu. */
   const C=new Map();
@@ -170,7 +219,7 @@ function decodeFrame(R){
 /* ---- kółka ---- */
 /* przesunięcia kresek służą do korekty położenia kółek tylko tam, gdzie kreski zgadzają się z odczytanym kodem (nie są zabazgrane) */
 function trust(R,p){
-  const e=encode(p);return R.map(r=>{const D=r.D.map((d,i)=>{let n=0,k=0;for(let j=Math.max(0,i-5);j<=Math.min(NB-1,i+5);j++){k++;if(Math.abs(r.bits[j])>.4&&r.bits[j]>0===!!e[j])n++}return n>=k*.8?d:null});
+  const es=sidesOf(encode(p));return R.map((r,s)=>{const e=es[s],D=r.D.map((d,i)=>{let n=0,k=0;for(let j=Math.max(0,i-5);j<=Math.min(NB-1,i+5);j++){k++;if(Math.abs(r.bits[j])>.4&&r.bits[j]>0===!!e[j])n++}return n>=k*.8?d:null});
     let last=null;for(let i=0;i<NB;i++)D[i]?last=D[i]:D[i]=last;last=[0,0];for(let i=NB-1;i>=0;i--)D[i]?last=D[i]:D[i]=last;return{...r,D}});
 }
 function warpBy(S,R){
@@ -242,39 +291,43 @@ function loneMark(f){
   let i=0;f.forEach((a,k)=>{if(a.m>f[i].m)i=k});const base=Math.min(...f.map(a=>a.m));
   return f.every((a,k)=>k===i||a.q<.03&&a.m-base<.06&&a.m<.12)?i:-1;
 }
-function judge(row,ref,calm){
+/* multi: dobre są dokładnie dwa kółka, więc odpowiedzią jest maska; inna liczba zamalowanych idzie do nauczyciela */
+function judge(row,ref,calm,multi){
   const{f,ringMin}=row,base=Math.min(...f.map(a=>a.m)),full=[],part=[],one=loneMark(f);
   const whole=i=>{const a=f[i];return i===one&&a.q>=.45&&a.cov>=.9&&a.m>=Math.max(.3,.4*ref)};
   f.forEach((a,i)=>{const solid=whole(i);if(a.q>=.55||solid)full.push(i);
     if(!solid&&(a.q>=.55?a.q<.74||a.m<.5:a.q>=.06||a.m-base>.09||a.m>.24))part.push(i)});
-  const why=ringMin<.05?"lost":full.length>1?"multi":part.length?"faint":f.some(a=>a.st>=2)?"stray":full.length?"ok":"blank";
+  const mask=a=>a.reduce((m,i)=>m|1<<i,0);
+  /* przy kilku zaznaczeniach skreślonego kółka nie wyda sama liczba zamalowanych, więc każde musi być czyste */
+  const why=ringMin<.05?"lost":full.length>1&&!multi?"multi":part.length?"faint":f.some(a=>a.st>=2)||multi&&full.length&&f.some(a=>a.x)?"stray":!full.length?"blank":multi&&full.length!==2?"count":"ok";
   /* jedyne zamalowanie w rzędzie, jasne i niedbałe (nie pełna czarna plama, pod którą mogłaby ginąć kreska): bez kresek daleko i bez lewego „ogona” */
-  if(why==="stray"&&calm!==undefined&&one>=0&&full.length===1&&!part.length){const a=f[one];if(a.q>=.74&&a.q<.95&&a.m>=.5&&a.m<.75&&a.cov>=.9&&!a.thin&&!a.x&&a.st===2&&a.hz<SOFT)return{pick:one,why:"ok",doubt:false,off:row.off,f}}
+  if(why==="stray"&&calm!==undefined&&one>=0&&full.length===1&&!part.length){const a=f[one];if(a.q>=.74&&a.q<.95&&a.m>=.5&&a.m<.75&&a.cov>=.9&&!a.thin&&!a.x&&a.st===2&&a.hz<SOFT&&!multi)return{pick:one,why:"ok",doubt:false,off:row.off,f}}
   /* jedyne zamalowanie w rzędzie, pełne i czarne, które wystaje poza kółko: liczy się, byle nic nie wychodziło w lewo (tam widać skreślenia i krzyżyki) */
-  if(why==="stray"&&calm!==undefined&&one>=0&&full.length===1&&!part.length){const a=f[one];if(a.q>=.8&&a.m>=.85&&a.cov>=.85&&!a.tail&&!a.x&&a.arms<2&&f.every((b,i)=>i===one||!b.arms&&!b.st))return{pick:one,why:"ok",doubt:false,off:row.off,f}}
+  if(why==="stray"&&calm!==undefined&&one>=0&&full.length===1&&!part.length){const a=f[one];if(a.q>=.8&&a.m>=.85&&a.cov>=.85&&!a.tail&&!a.x&&a.arms<2&&f.every((b,i)=>i===one||!b.arms&&!b.st)&&!multi)return{pick:one,why:"ok",doubt:false,off:row.off,f}}
   /* poprawka ucznia (instrukcja na karcie): skreślone dużym X nie liczy się, liczy się jedno czyste, pełne zamalowanie */
   if(calm&&why!=="ok"&&ringMin>=.05&&f.some(a=>a.x)){
-    const rest=f.map((a,i)=>i).filter(i=>!f[i].x),marked=rest.filter(i=>f[i].q>=.06||f[i].m>.24),a=f[marked[0]];
-    if(marked.length===1&&a.st<2&&rest.every(i=>f[i].arms<2)&&(a.q>=.74&&a.m>=.5||a.q>=.55&&a.cov>=.9&&a.m>=Math.max(.32,.55*ref)))return{pick:marked[0],why:"ok",doubt:false,fixed:true,off:row.off,f};
+    const rest=f.map((a,i)=>i).filter(i=>!f[i].x),marked=rest.filter(i=>f[i].q>=.06||f[i].m>.24);
+    const clean=i=>{const a=f[i];return a.st<2&&(a.q>=.74&&a.m>=.5||a.q>=.55&&a.cov>=.9&&a.m>=Math.max(.32,.55*ref))};
+    if(marked.length===(multi?2:1)&&marked.every(clean)&&rest.every(i=>f[i].arms<2))return{pick:multi?mask(marked):marked[0],why:"ok",doubt:false,fixed:true,off:row.off,f};
   }
   /* propozycja dla nauczyciela (nigdy nie zapisuje się sama): kółko z wyraźnie największą ilością farby */
-  let guess=-1;if(why!=="ok"&&why!=="blank"&&why!=="lost"){const o=[0,1,2].slice(0,f.length).sort((i,j)=>f[j].m-f[i].m);if(f[o[0]].m>=.25&&f[o[0]].m>=1.6*f[o[1]].m)guess=o[0]}
-  return{pick:full.length===1?full[0]:-1,why,doubt:why!=="ok"&&why!=="blank",guess,off:row.off,f};
+  let guess=-1;if(why!=="ok"&&why!=="blank"&&why!=="lost"){const o=f.map((_,i)=>i).sort((i,j)=>f[j].m-f[i].m);if(multi)guess=full.length?mask(full):-1;else if(f[o[0]].m>=.25&&f[o[0]].m>=1.6*f[o[1]].m)guess=o[0]}
+  return{pick:multi?full.length?mask(full):-1:full.length===1?full[0]:-1,why,doubt:why!=="ok"&&why!=="blank",guess,off:row.off,f};
 }
 function crop(S,W,x0,y0,w,h,k){const o=new Uint8ClampedArray(w*k*h*k);for(let j=0;j<h*k;j++)for(let i=0;i<w*k;i++){const[a,b]=W(x0+i/k,y0+j/k);o[j*w*k+i]=S(a,b)}return{w:w*k,h:h*k,d:o}}
 function readBubbles(S,R,p){
   R=trust(R,p);
-  const L=layoutOf(p),black=[...R].sort((a,b)=>b.good-a.good)[0].blk,seq=(n,f)=>Array.from({length:n},(_,i)=>f(i));
-  const rings=(y,n,f)=>seq(n,i=>[f(i),y]),W=fitRings(S,warpBy(S,R),[...rings(TENS_Y,4,digX),...rings(UNIT_Y,10,digX),...L.rows.flatMap(r=>rings(r.c,3,optX)),...L.orows.flatMap(r=>rings(r.by,5,ptX))]);
-  const T=bubbles(S,W,TENS_Y,seq(4,digX),black,2),U=bubbles(S,W,UNIT_Y,seq(10,digX),black,2),A=L.rows.map(r=>bubbles(S,W,r.c,seq(3,optX),black,true));
+  const K=p.k||3,X=j=>optX(j,K),L=layoutOf(p),black=[...R].sort((a,b)=>b.good-a.good)[0].blk,seq=(n,f)=>Array.from({length:n},(_,i)=>f(i));
+  const rings=(y,n,f)=>seq(n,i=>[f(i),y]),W=fitRings(S,warpBy(S,R),[...rings(TENS_Y,4,digX),...rings(UNIT_Y,10,digX),...L.rows.flatMap(r=>rings(r.c,K,X)),...L.orows.flatMap(r=>rings(r.by,5,ptX))]);
+  const T=bubbles(S,W,TENS_Y,seq(4,digX),black,2),U=bubbles(S,W,UNIT_Y,seq(10,digX),black,2),A=L.rows.map(r=>bubbles(S,W,r.c,seq(K,X),black,true));
   /* jak ciemno maluje ten uczeń: mediana pojedynczych, pełnych śladów; przy mniej niż czterech ostrożne założenie */
   const dark=[T,U,...A].flatMap(x=>{const i=loneMark(x.f);return i>=0&&x.f[i].q>=.55?[x.f[i].m]:[]}).sort((a,b)=>a-b),ref=dark.length<4?.85:dark[dark.length>>1];
   const t=judge(T,ref),u=judge(U,ref);
   /* na zaszumionym albo ciemnym zdjęciu „ramiona X” pojawiają się też przy pustych kółkach: wtedy o poprawce decyduje nauczyciel */
   const calm=A.flatMap(x=>x.f).filter(a=>a.q<.03&&a.m<.05&&a.x).length===0;
   const sure=t.why==="ok"&&u.why==="ok",number=sure||(t.pick>=0&&u.pick>=0)?t.pick*10+u.pick:t.why==="blank"&&u.pick>0?u.pick:0;
-  const a=A.map(x=>judge(x,ref,calm)),o=L.orows.map(r=>judge(bubbles(S,W,r.by,seq(5,ptX),black,2),ref)),crops={};
-  a.forEach((x,i)=>{if(x.why!=="ok")crops[i]=crop(S,W,95,L.rows[i].c-4.6,103,9,4)});
+  const a=A.map(x=>judge(x,ref,calm,!!p.m)),o=L.orows.map(r=>judge(bubbles(S,W,r.by,seq(5,ptX),black,2),ref)),crops={};
+  a.forEach((x,i)=>{if(x.why!=="ok")crops[i]=crop(S,W,X(0)-5,L.rows[i].c-4.6,198-(X(0)-5),9,4)});
   o.forEach((x,i)=>{if(x.why!=="ok")crops["o"+i]=crop(S,W,133,L.orows[i].by-7.5,65,11,4)});
   if(!sure||!number)crops.num=crop(S,W,100,34,98,19,4);
   const all=[t,u,...a,...o],vis=all.filter(x=>x.why!=="lost").length/all.length; // jaka część rzędów kółek jest na swoim miejscu
@@ -322,10 +375,10 @@ function readCard(g,w,h,forced){
 }
 /* każdy róg musi potwierdzić przynajmniej jeden z dwóch sąsiednich odcinków ramki; inaczej kółka czytałyby się z przesunięciem */
 function cornersOk(R,p){
-  const e=encode(p),K=14,m=(s,a)=>{let n=0;for(let i=a;i<a+K;i++){const b=R[s].bits[i];if(b&&b>0===!!e[i])n++}return n>=K*.75};
+  const e=sidesOf(encode(p)),K=14,m=(s,a)=>{let n=0;for(let i=a;i<a+K;i++){const b=R[s].bits[i];if(b&&b>0===!!e[s][i])n++}return n>=K*.75};
   for(let c=0;c<4;c++)if(!m(c,0)&&!m((c+3)%4,NB-K))return false;return true;
 }
-function agree(R,p){const e=encode(p);let ok=0,n=1;for(const r of R)for(let i=0;i<NB;i++)if(Math.abs(r.bits[i])>.4){n++;if(r.bits[i]>0===!!e[i])ok++}return 8*ok/n}
+function agree(R,p){const e=sidesOf(encode(p));let ok=0,n=1;R.forEach((r,s)=>{for(let i=0;i<NB;i++)if(Math.abs(r.bits[i])>.4){n++;if(r.bits[i]>0===!!e[s][i])ok++}});return 8*ok/n}
 function toGray(d,w,h){const g=new Uint8Array(w*h);for(let i=0,j=0;i<g.length;i++,j+=4)g[i]=d[j]*77+d[j+1]*150+d[j+2]*29>>8;return g}
 
 const PHOTO_SIZES=[1800,2600,1300]; // kolejne próby: dłuższy bok zdjęcia w pikselach

@@ -8,3 +8,4 @@ atlas.html
 server/node_modules/
 server/.wrangler/
 server/package-lock.json
+server-books/src/data.json

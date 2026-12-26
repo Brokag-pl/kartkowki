@@ -2,7 +2,7 @@ import io,json,random,math
 import numpy as np,cv2
 from pathlib import Path
 HERE=Path(__file__).resolve().parent;DIST=HERE.parent/'dist';FILE=(DIST/'atlas.html').as_uri();OUT=HERE/'out';OUT.mkdir(exist_ok=True)
-COMPOSE='''([n,o,ex,num,level])=>{const q=live(),subs=[...new Set(q.map(x=>x.topic+"|"+x.sub))];const Q=compose({n,o,ex,num,level:level||"mix",subs,title:"Grammar test – kartkówka z gramatyki",setId:""});if(Q.err)throw Error(JSON.stringify(Q.err));window._Q=Q;
+COMPOSE='''([n,o,ex,num,level,k,m])=>{const q=live(),subs=[...new Set(q.map(x=>x.topic+"|"+x.sub))];const Q=compose({n,o,ex,num,level:level||"mix",subs,title:"Grammar test – kartkówka z gramatyki",setId:"",k:k||3,m:!!m});if(Q.err)throw Error(JSON.stringify(Q.err));window._Q=Q;
  return[0,1].map(v=>{const p=payloadOf(Q,v),L=layoutOf(p);return{p,rows:L.rows.map(r=>r.c),orows:L.orows.map(r=>r.by),end:L.end}})}'''
 def rasters(pg,sc=6.0):
     """obie wersje karty jako obrazy (jednostka karty = sc*0.7071 px na mm A5)"""
@@ -21,11 +21,14 @@ def blob(im,x,y,k,rnd,kind='full'):
     else:
         for s in(-1,1):cv2.line(im,(int(c[0]-1.6*k),int(c[1]-1.6*k*s)),(int(c[0]+1.6*k),int(c[1]+1.6*k*s)),ink,max(1,int(.45*k)),cv2.LINE_AA)
 DIG=lambda d:127+d*7.3
+OPTX=lambda j,K=3:80.8+j*29.8 if K==4 else 100+j*33.2
 def fill(im,info,rnd,number=None,open_=True):
-    k=im.shape[1]/210;n=info['p']['n'];number=number or rnd.randint(1,35);ans=[rnd.randint(-1,2) if rnd.random()<.15 else rnd.randint(0,2) for _ in range(n)]
+    k=im.shape[1]/210;n=info['p']['n'];K=info['p'].get('k',3);multi=info['p'].get('m');number=number or rnd.randint(1,35);ans=[rnd.randint(-1,K-1) if rnd.random()<.15 else rnd.randint(0,K-1) for _ in range(n)]
+    if multi: # odpowiedź to maska; zwykle dwa kółka, czasem żadnego, jedno albo trzy
+        ans=[sum(1<<j for j in rnd.sample(range(K),2 if rnd.random()<.85 else rnd.choice([1,3]))) if rnd.random()<.93 else -1 for _ in range(n)]
     blob(im,DIG(number//10),39.9,k,rnd);blob(im,DIG(number%10),49.3,k,rnd)
     for y,a in zip(info['rows'],ans):
-        if a>=0:blob(im,100+a*33.2,y,k,rnd)
+        for j in([] if a<0 else [j for j in range(K) if a>>j&1] if multi else [a]):blob(im,OPTX(j,K),y,k,rnd)
     op=[]
     for y in info['orows']:
         o=rnd.randint(0,4) if open_ else None;op.append(None if o is None else o/2)
