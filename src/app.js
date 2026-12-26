@@ -31,7 +31,7 @@ function alarm(t){$("alarm").textContent=t;$("alarm").hidden=!t}
 window.addEventListener("error",e=>{if(e.message&&!/ResizeObserver/.test(e.message))alarm("Wystąpił błąd aplikacji: "+e.message+". Zapisane wyniki są bezpieczne. Zamknij i otwórz aplikację ponownie.")});
 
 /* ================= dane na urządzeniu ================= */
-const DEF={grades:[40,55,70,85,100],text:0,sound:true,vol:70,tone:"beep",vib:true,vibp:"short",seed:"",prep:{level:"B2",n:10,o:5,ex:true,subs:null,title:"Grammar test – kartkówka z gramatyki"},lastSes:""};
+const DEF={grades:[40,55,70,85,100],text:0,sound:true,vol:70,tone:"beep",vib:true,vibp:"short",seed:"",seeded:false,prep:{level:"B2",n:10,o:5,ex:true,subs:null,title:"Grammar test – kartkówka z gramatyki"},lastSes:""};
 const PRE="kk2-",D={set:structuredClone(DEF),own:{},hid:{},sets:{},quiz:{},ses:{}};
 function put(k,v){try{v===undefined?localStorage.removeItem(PRE+k):localStorage.setItem(PRE+k,JSON.stringify(v));syPoke();return true}
   catch(e){alarm("UWAGA: ostatnia zmiana NIE została zapisana, bo pamięć przeglądarki jest pełna albo zablokowana. Otwórz Ustawienia i zapisz kopię zapasową do pliku, zanim zamkniesz aplikację.");return false}}
@@ -44,6 +44,12 @@ function loadAll(){
 }
 const saveSet=()=>put("set",D.set),saveSes=s=>put("ses:"+s.id,s),saveQuiz=q=>put("quiz:"+q.id,q);
 window.addEventListener("storage",e=>{if(!e.key||e.key.startsWith(PRE)){loadAll();QC=null;if(!["camera","review","qedit","setedit","import","prep"].includes(cur.name))render()}});
+
+/* ---- ziarno ---- */
+const rnd32=()=>crypto.getRandomValues(new Uint32Array(1))[0];
+const KINGS=["Alfred Wielki","Edward Starszy","Athelstan","Edmund I","Edred","Edwy","Edgar","Edward Męczennik","Ethelred II","Edmund II","Kanut Wielki","Harold I","Hardekanut","Edward Wyznawca","Harold II","Wilhelm Zdobywca","Wilhelm II","Henryk I","Stefan","Henryk II","Ryszard Lwie Serce","Jan bez Ziemi","Henryk III","Edward I","Edward II","Edward III","Ryszard II","Henryk IV","Henryk V","Henryk VI","Edward IV","Edward V","Ryszard III","Henryk VII","Henryk VIII","Edward VI","Jakub I","Karol I","Karol II","Jakub II","Wilhelm III","Jerzy I","Jerzy II","Jerzy III","Jerzy IV","Wilhelm IV","Edward VII","Jerzy V","Edward VIII","Jerzy VI","Karol III"];
+/* przy pierwszym uruchomieniu ziarno wpisuje się samo; później zostaje takie, jakie ustawi nauczyciel (także puste) */
+function autoSeed(){if(D.set.seeded)return;D.set.seeded=true;if(!D.set.seed)D.set.seed=`${KINGS[rnd32()%KINGS.length]} ${10000+rnd32()%90000}`;saveSet()}
 
 /* ================= baza zadań ================= */
 const TN={"present and past tenses":"Czasy teraźniejsze i przeszłe","present perfect":"Present Perfect","future forms":"Czasy przyszłe","conditionals":"Tryby warunkowe","passive":"Strona bierna","reported speech":"Mowa zależna","modals + perfect infinitive":"Czasowniki modalne o przeszłości","auxiliaries & questions":"Czasowniki modalne, posiłkowe i pytania","infinitive/gerund":"Bezokolicznik i forma -ing","unreal past & wishes":"I wish / nierealna przeszłość","time clauses":"Zdania czasowe","articles":"Przedimki","prepositions":"Przyimki","phrasal verbs":"Phrasal verbs"};
@@ -650,7 +656,7 @@ SC.settings=()=>{const S=D.set,G=S.grades,ch=(i,d)=>{const lo=i?G[i-1]+1:1,hi=i<
   <label class="f"><span>Głośność: <span id="vt">${S.vol}</span>%</span><input type="range" min="10" max="100" step="10" value="${S.vol}"${inp((v)=>{S.vol=+v;$("vt").textContent=v;saveSet();clearTimeout(deb);deb=setTimeout(()=>playTone(S.tone,S.vol),200)})}></label>`:""}
   <h2 style="margin-top:10px">Wibracja</h2>${opt("ck",S.vib,S.vib?"Wibracja włączona":"Wibracja wyłączona","","",tg("vib"))}
   ${S.vib?vk.map(k=>opt("rd",S.vibp===k,VIBS[k][0],"",I("play"),()=>{S.vibp=k;saveSet();redo();if(!buzz(k))toast("To urządzenie nie obsługuje wibracji.")})).join(""):""}
-  <h2 style="margin-top:10px">Losowanie zadań</h2><label class="f">Ziarno losowania<input type="text" id="seed" maxlength="40" autocomplete="off" autocapitalize="none" spellcheck="false" value="${esc(S.seed)}"${inp(v=>{S.seed=v;saveSet()})}></label><small>Dowolna liczba lub słowo. Ziarno ustala, w jakiej kolejności zadania trafiają do kartkówek. Puste pole: za każdym razem losowo. Na drugim urządzeniu to samo ziarno powtórzy kartkówki tylko przy takiej samej ich historii; gotową kartkówkę przenieś kopią zapasową. Wydrukowane kartki i zapisane kartkówki się nie zmieniają.</small>
+  <h2 style="margin-top:10px">Losowanie zadań</h2><label class="f">Ziarno losowania<input type="text" id="seed" maxlength="40" autocomplete="off" autocapitalize="none" spellcheck="false" value="${esc(S.seed)}"${inp(v=>{S.seed=v;saveSet()})}></label><small>Wpisało się samo przy pierwszym uruchomieniu; możesz je zmienić na dowolne słowo lub liczbę. Ziarno ustala, w jakiej kolejności zadania trafiają do kartkówek. Puste pole: za każdym razem losowo. Na drugim urządzeniu to samo ziarno powtórzy kartkówki tylko przy takiej samej ich historii; gotową kartkówkę przenieś kopią zapasową. Wydrukowane kartki i zapisane kartkówki się nie zmieniają.</small>
   <h2 style="margin-top:10px">Kopia zapasowa</h2><p>Jeden plik ze wszystkim: własne zadania, zestawy, kartkówki, wyniki i ustawienia. Służy też do przeniesienia danych między komputerem a telefonem.</p>${btn("Zapisz kopię do pliku","dl",exportAll)}${btn("Wczytaj kopię z pliku","up",importAll)}
   <p class="mu">Wersja aplikacji: ${BUILD}${PWA?navigator.serviceWorker&&navigator.serviceWorker.controller?", działa bez internetu":"":", plik do otwierania z dysku"}</p>
   <div class="stick">${btn("Gotowe","ok",back,"p")}</div></div>`};
@@ -677,7 +683,7 @@ async function importAll(){
 }
 
 /* ================= start ================= */
-loadAll();applyText();
+loadAll();applyText();autoSeed();
 try{const s=history.state;if(s&&SC[s.name]&&!["camera","review","edit","qedit","setedit","import","manual"].includes(s.name))cur={name:s.name,a:s.a||{}};else history.replaceState({name:"home",a:{},d:0},"")}catch(e){}
 SC.sync=syScreen;syStart();
 openBank().then(()=>{render(true);syAskLink();(window.requestIdleCallback||(f=>setTimeout(f,300)))(()=>{if(!locked)allQ()})});

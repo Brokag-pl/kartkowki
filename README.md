@@ -33,8 +33,9 @@ Serwer: folder [server/](server/); jego adres trafia do `server/url.txt` przed b
 (pusty plik ukrywa całą funkcję). Test: `test/test_sync.py`.
 
 ## Ziarno losowania
-„Ustawienia” → „Ziarno losowania”: dowolna liczba lub słowo, które ustala kolejność losowania zadań
-do kartkówek na tym urządzeniu. Puste pole oznacza zwykłe losowanie.
+„Ustawienia” → „Ziarno losowania”: liczba lub słowo, które ustala kolejność losowania zadań
+do kartkówek na tym urządzeniu. Przy pierwszym uruchomieniu wpisuje się samo (np. „Henryk VIII 48271”).
+Puste pole oznacza zwykłe losowanie.
 
 ## Własne zadania z Excela
 „Baza zadań i import z Excela” → „Dodaj wiele z Excela” → „Pobierz wzór pliku Excel”. Plik ma

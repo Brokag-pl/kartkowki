@@ -59,6 +59,7 @@ with sync_playwright() as p:
     # kosz i przywracanie
     a.evaluate('setState(D.ses.s1,Date.now())');both(a,b);T('usunięta lista trafia do kosza',b.evaluate('!!D.ses.s1.del'))
     b.evaluate('setState(D.ses.s1)');both(b,a);T('przywrócona wraca',not a.evaluate('!!D.ses.s1.del'))
+    b.evaluate('D.set.seed="";saveSet()');both(b,a);T('wyczyszczone ziarno też dochodzi',a.evaluate('D.set.seed')=='')
     # odłożone kartki zostają na swoim telefonie
     b.evaluate('D.ses.s1.todo=[{id:"t"}];saveSes(D.ses.s1)');a.evaluate(RES,['s1',q1,11,1]);both(a,b)
     T('odłożone kartki nietknięte',b.evaluate('D.ses.s1.todo.length')==1 and a.evaluate('!D.ses.s1.todo') and b.evaluate('!!D.ses.s1.res[11]'))

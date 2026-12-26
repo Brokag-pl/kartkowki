@@ -59,7 +59,7 @@ function syLocal(){
   for(const k in D.ses){const{todo,...s}=D.ses[k];m.set("ses:"+k,s)} // kartki odłożone do sprawdzenia zostają na swoim telefonie
   for(const a of["own","hid","sets"])for(const k in D[a])m.set(a+":"+k,D[a][k]);
   for(const k in D.keys||{})m.set("keys:"+k,{t:D.keys[k].t});
-  m.set("cfg:grades",D.set.grades);if(D.set.seed)m.set("cfg:seed",D.set.seed);
+  m.set("cfg:grades",D.set.grades);if(D.set.seed||D.set.seeded)m.set("cfg:seed",D.set.seed); // puste też: nauczyciel mógł je wyczyścić
   return m;
 }
 const syKind=rk=>rk.slice(0,rk.indexOf(":")),syId=rk=>rk.slice(rk.indexOf(":")+1);
