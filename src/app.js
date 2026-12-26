@@ -58,7 +58,7 @@ const SN={"other phrasal verbs":"inne phrasal verbs","after verbs & adjectives":
 const UNITS={PP:["Człowiek","Dom","Szkoła","Praca","Życie rodzinne i towarzyskie","Żywienie","Zakupy i usługi","Podróżowanie i turystyka","Kultura","Sport","Zdrowie","Nauka i technika","Świat przyrody","Państwo i społeczeństwo"]};UNITS.PR=UNITS.PP;
 /* podręczniki do wyboru materiału; kolejny podręcznik to wpis tutaj i w UNITS oraz UG pod tym samym kodem */
 const BOOKS={PP:{name:"Oxford matura podstawowa",level:"B1"},PR:{name:"Oxford matura rozszerzona",level:"B2"}};
-const unitOf=t=>/^P[PR]\d\d$/.test(t)?{b:t.slice(0,2),u:+t.slice(2)}:null;
+const unitOf=t=>/^[PS][PR]\d\d$/.test(t)?{b:t.slice(0,2),u:+t.slice(2)}:null;
 const K_PT="present and past tenses|",K_PF="present perfect|",K_FU="future forms|",K_CO="conditionals|",K_PA="passive|",K_RS="reported speech|",K_MP="modals + perfect infinitive|",K_AX="auxiliaries & questions|",K_IG="infinitive/gerund|",K_UW="unreal past & wishes|",K_TC="time clauses|",K_AR="articles|",K_PR="prepositions|",K_PV="phrasal verbs|";
 const UG={PP:[
  [K_PT+"Present Simple",K_PT+"Present Continuous",K_AR+"a / an",K_AR+"the",K_AR+"zero article"],
@@ -90,7 +90,7 @@ PR:[
  [K_MP+"must have / can't have",K_MP+"should have",K_MP+"needn't have",K_MP+"might / could / would have"],
  [K_PA+"special passive constructions",K_PA+"Perfect Passive",K_PA+"Continuous Passive",K_PA+"Future & Modal Passive"],
  [K_TC+"time clause + Present Perfect",K_RS+"reporting verbs",K_AR+"the"]]};
-const tName=t=>{const m=unitOf(t);return m?`Unit ${m.u} · ${UNITS[m.b][m.u-1]}`:TN[t]||t||"Inne"},sName=s=>SN[s]||s||"Bez poddziału",OT0=OTYPES;
+const tName=t=>{const m=unitOf(t);return m?(BOOKS[m.b]?.ext?`${BOOKS[m.b].name}: ${UNITS[m.b][m.u-1]}`:`Unit ${m.u} · ${UNITS[m.b]?.[m.u-1]}`):TN[t]||t||"Inne"},sName=s=>SN[s]||s||"Bez poddziału",OT0=OTYPES;
 let BK=null,QC=null,RAW=null,locked=false;
 /* Baza w wersji internetowej jest zaszyfrowana (gzip + AES-GCM, klucz z hasła przez PBKDF2). Po odblokowaniu klucz zostaje na urządzeniu. */
 const BOX=()=>JSON.parse($("bank").textContent);
@@ -98,8 +98,8 @@ async function openBox(b,key){const pt=await crypto.subtle.decrypt({name:"AES-GC
 const normPass=p=>p.toLowerCase().replace(/ł/g,"l").normalize("NFD").replace(/[\u0300-\u036f]/g,"").trim().split(/[\s,.;_–-]+/).filter(Boolean).join("-");
 async function unlock(pass){
   const b=BOX(),m=await crypto.subtle.importKey("raw",new TextEncoder().encode(normPass(pass)),"PBKDF2",false,["deriveKey"]),k=await crypto.subtle.deriveKey({name:"PBKDF2",hash:"SHA-256",salt:b64(b.salt),iterations:b.it},m,{name:"AES-GCM",length:256},true,["decrypt"]);
-  let t;try{t=await openBox(b,k)}catch(e){return false}RAW=JSON.parse(t);locked=false;
-  try{localStorage.setItem("atlas-key",btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.exportKey("raw",k)))))}catch(e){}return true;
+  let t;try{t=await openBox(b,k)}catch(e){return false}RAW=JSON.parse(t);locked=false;BK=null;
+  try{localStorage.setItem("atlas-key",btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.exportKey("raw",k)))))}catch(e){}loadBooks().then(syncBooks);return true;
 }
 async function openBank(){const b=BOX();if(!b.enc){RAW=b;return}
   try{const k=localStorage.getItem("atlas-key");if(k){RAW=JSON.parse(await openBox(b,await crypto.subtle.importKey("raw",b64(k),"AES-GCM",false,["decrypt"])));return}}catch(e){}locked=true}
@@ -108,6 +108,7 @@ function bank(){ // dopiero przy pierwszym użyciu – start aplikacji nie czeka
   const com=r=>({id:r[0],family:r[1]||r[0],topic:b.t[r[2]],sub:b.s[r[3]],level:r[4]?"B2":"B1",q:r[5],hint:r[6],ref:r[7]?{part:r[7][0],ex:r[7][1],page:r[7][2]}:""});
   for(const r of b.c)BK[r[0]]={...com(r),open:false,correct:r[8],wrong:[r[9],r[10]]};
   for(const r of b.o)BK[r[0]]={...com(r),open:true,type:OT0[r[8]],answers:r[9]};
+  for(const q of EXTRA)BK[q.id]=q;
   return BK;
 }
 const fixTr=q=>q.open&&q.type==="translation"&&!/^[„"]/.test(q.q)?{...q,q:`„${q.q}”`}:q;
@@ -139,7 +140,7 @@ function usage(){const m=new Map();for(const q of Object.values(D.quiz))for(cons
 function rng(seed){let h=2166136261;for(const c of seed)h=Math.imul(h^c.codePointAt(0),16777619);
   return()=>{let t=h=h+0x6D2B79F5|0;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296}}
 const shuf=(a,r=Math.random)=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
-const headKind=q=>unitOf(q.topic)&&q.sub==="Minidialogi"?"M":["for / since","time conjunctions"].includes(q.sub)?"W":["present and past tenses","present perfect","future forms"].includes(q.topic)?"T":q.topic==="conditionals"?"C":["articles","prepositions","phrasal verbs"].includes(q.topic)||!TN[q.topic]?"W":"F";
+const headKind=q=>unitOf(q.topic)&&q.sub==="Minidialogi"?"M":BOOKS[unitOf(q.topic)?.b]?.ext?(q.sub==="Parafrazy zdań"?"P":q.sub==="Tłumaczenie fragmentów"?"N":"W"):["for / since","time conjunctions"].includes(q.sub)?"W":["present and past tenses","present perfect","future forms"].includes(q.topic)?"T":q.topic==="conditionals"?"C":["articles","prepositions","phrasal verbs"].includes(q.topic)||!TN[q.topic]?"W":"F";
 
 const fits=q=>q.open?!!fitOpen(q.q):!!fitQ(q.q)&&["A","B","C"].every(l=>[q.correct,...q.wrong].every(o=>fitO(l+") "+o)));
 /* wybiera n zadań: najpierw nieużywane, po równo z poddziałów, nigdy dwóch z jednej rodziny */
@@ -166,8 +167,8 @@ function compose(p,avoid=new Set()){
   if(p.o&&open.length<p.o&&p.fill){const more=live().filter(q=>q.open&&fits(q)&&(p.level==="mix"||p.setId||q.level===p.level)),a=draw(more,p.o-open.length,use,fam,avoid,r);extra=a.length;open=open.concat(a)}
   const closed=draw(pool.filter(q=>!q.open),p.n,use,fam,avoid,r);
   if(closed.length<p.n||open.length<p.o)return{err:{c:closed.length,o:open.length}};
-  let kinds=closed.map(headKind);const cnt=()=>["T","C","F","W","M"].map(k=>[k,kinds.filter(x=>x===k).length]).filter(x=>x[1]);
-  for(const[a,b]of[["C","F"],["T","F"],["F","W"]])if(cnt().length>3)kinds=kinds.map(k=>k===a?b:k);
+  let kinds=closed.map(headKind);const cnt=()=>["T","C","F","P","N","W","M"].map(k=>[k,kinds.filter(x=>x===k).length]).filter(x=>x[1]);
+  for(const[a,b]of[["C","F"],["T","F"],["F","W"],["N","W"],["P","W"]])if(cnt().length>3)kinds=kinds.map(k=>k===a?b:k);
   const G=cnt(),C=G.flatMap(([k])=>closed.filter((_,i)=>kinds[i]===k)),O=OTYPES.flatMap(t=>open.filter(q=>q.type===t)),g=[0,1,2].map(i=>G[i]?G[i][1]:0),oc=p.o?OTYPES.map(t=>O.filter(q=>q.type===t).length):null;
   const ver=()=>{const c=[],o=[];let b=0;for(const k of g){for(const i of shuf(Array.from({length:k},(_,j)=>b+j),r))c.push([i,shuf([0,1,2],r)]);b+=k}b=0;for(const k of oc||[]){o.push(...shuf(Array.from({length:k},(_,j)=>b+j),r));b+=k}return{c,o}};
   const balance=v=>{const k=[0,0,0];v.c.forEach(x=>k[x[1].indexOf(0)]++);return Math.max(...k)-Math.min(...k)<=Math.max(2,p.n/5)};
@@ -248,10 +249,10 @@ function maturaTopics(p,book){
   p.level=BOOKS[book].level;
   const lv=live().filter(q=>q.level===p.level).filter(fits),cnt=new Map();for(const q of lv){const k=q.topic+"|"+(q.sub||"");cnt.set(k,(cnt.get(k)||0)+1)}
   const S=new Set(p.subs),pool=poolFor(p),c=famCount(pool.filter(q=>!q.open)),o=famCount(pool.filter(q=>q.open)),setS=()=>{p.subs=[...S];redo()};
-  const T=UNITS[book].map((name,i)=>{const t=book+String(i+1).padStart(2,"0"),own=["Słownictwo","Minidialogi","Tłumaczenie fragmentów","Transformacje i słowotwórstwo"].map(s=>[t+"|"+s,s]),gr=UG[book][i].map(k=>[k,"Gramatyka: "+sName(k.split("|")[1])]);
-    const L=[...own,...gr].filter(x=>cnt.get(x[0])),ks=L.map(x=>x[0]),n=ks.filter(k=>S.has(k)).length,op=openT.has(t),title=`Unit ${i+1} · ${name}`;
-    return`<div class="top">${opt("ck",n===ks.length?1:n?2:0,esc(title),n&&n<ks.length?`wybrano ${n} z ${ks.length}`:"",String(ks.reduce((a,k)=>a+cnt.get(k),0)),()=>{ks.forEach(k=>n===ks.length?S.delete(k):S.add(k));setS()})}${btn("",op?"x":"dn",()=>{op?openT.delete(t):openT.add(t);redo()},"",`aria-expanded="${op}" aria-label="${op?"Zwiń":"Pokaż szczegóły"}: ${esc(title)}"`)}</div>${op?`<div class="subs">${L.map(([k,label])=>opt("ck",S.has(k),esc(label),"",String(cnt.get(k)),()=>{S.has(k)?S.delete(k):S.add(k);setS()})).join("")}</div>`:""}`}).join("");
-  return`${bar("Przygotuj kartkówkę")}<div class="bd" style="gap:9px"><div><div class="step">Krok 2 z 3</div><h2>Który unit?</h2><small>Zaznacz unit. Strzałka po prawej pozwala wybrać np. tylko słownictwo.</small></div>${bookSeg(p)}
+  const T=UNITS[book].map((name,i)=>{const t=book+String(i+1).padStart(2,"0"),own=(BOOKS[book].ext?[...new Set(lv.filter(q=>q.topic===t).map(q=>q.sub))]:["Słownictwo","Minidialogi","Tłumaczenie fragmentów","Transformacje i słowotwórstwo"]).map(s=>[t+"|"+s,s]),gr=UG[book][i].map(k=>[k,"Gramatyka: "+sName(k.split("|")[1])]);
+    const L=[...own,...gr].filter(x=>cnt.get(x[0])),ks=L.map(x=>x[0]),n=ks.filter(k=>S.has(k)).length,op=openT.has(t),title=BOOKS[book].ext?name:`Unit ${i+1} · ${name}`;
+    return`<div class="top">${opt("ck",n===ks.length?1:n?2:0,esc(title),n&&n<ks.length?`wybrano ${n} z ${ks.length}`:"",String(ks.reduce((a,k)=>a+cnt.get(k),0)),()=>{ks.forEach(k=>n===ks.length?S.delete(k):S.add(k));setS()})}${BOOKS[book].ext?"":btn("",op?"x":"dn",()=>{op?openT.delete(t):openT.add(t);redo()},"",`aria-expanded="${op}" aria-label="${op?"Zwiń":"Pokaż szczegóły"}: ${esc(title)}"`)}</div>${op?`<div class="subs">${L.map(([k,label])=>opt("ck",S.has(k),esc(label),"",String(cnt.get(k)),()=>{S.has(k)?S.delete(k):S.add(k);setS()})).join("")}</div>`:""}`}).join("");
+  return`${bar("Przygotuj kartkówkę")}<div class="bd" style="gap:9px"><div><div class="step">Krok 2 z 3</div><h2>${BOOKS[book].ext?"Jakie zadania?":"Który unit?"}</h2><small>${BOOKS[book].ext?"Zaznacz rodzaje zadań.":"Zaznacz unit. Strzałka po prawej pozwala wybrać np. tylko słownictwo."}</small></div>${bookSeg(p)}
   <p><b>${BOOKS[book].name}</b></p>${btn("Inny podręcznik","back",()=>{p.pick=true;redo()})}
   ${btn("Odznacz wszystko","x",()=>{S.clear();setS()})}${T}
   <div class="stick"><p>Zadań do wyboru: <b>${c}</b> zamkniętych${p.o?` i <b>${o}</b> otwartych`:""}.</p>${btn("Dalej: podgląd","nx",()=>tryCompose(),"p")}</div></div>`;
@@ -691,7 +692,7 @@ async function importAll(){
 loadAll();applyText();autoSeed();
 try{const s=history.state;if(s&&SC[s.name]&&!["camera","review","edit","qedit","setedit","import","manual"].includes(s.name))cur={name:s.name,a:s.a||{}};else history.replaceState({name:"home",a:{},d:0},"")}catch(e){}
 SC.sync=syScreen;syStart();
-openBank().then(()=>{render(true);syAskLink();(window.requestIdleCallback||(f=>setTimeout(f,300)))(()=>{if(!locked)allQ()})});
+openBank().then(loadBooks).then(()=>{syncBooks();render(true);syAskLink();(window.requestIdleCallback||(f=>setTimeout(f,300)))(()=>{if(!locked)allQ()})});
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persisted().then(p=>{if(!p)navigator.storage.persist()}).catch(()=>{});
 if(PWA&&"serviceWorker"in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").then(r=>{
   const ask=w=>{if(navigator.serviceWorker.controller)toast("Jest nowa wersja aplikacji.","Włącz",()=>{navigator.serviceWorker.addEventListener("controllerchange",()=>location.reload(),{once:true});w.postMessage("update")},8)};

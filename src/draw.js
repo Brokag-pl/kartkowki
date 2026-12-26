@@ -78,7 +78,9 @@ const HEADC={
   C:{h:"Uzupełnij zdanie warunkowe",e:"If it rains, we ___ at home. @ will stay"},
   F:{h:"Wybierz właściwą formę",e:"She wants ___ a doctor. @ to be"},
   W:{h:"Wybierz wyraz, który pasuje do zdania",e:"She is good ___ maths. @ at"},
-  M:{h:"Dokończ minidialog",e:"– Thank you! – ___ @ You're welcome."}};
+  M:{h:"Dokończ minidialog",e:"– Thank you! – ___ @ You're welcome."},
+  P:{h:"Wybierz odpowiedź o tym samym znaczeniu",e:"We'd better go. @ should"},
+  N:{h:"Wybierz tłumaczenie fragmentu w nawiasie",e:"I (lubię) ___ tea. @ like"}};
 /* nagłówek zadań otwartych, gdy wśród nich są parafrazy i słowotwórstwo */
 const HEAD_X={h:"Uzupełnij, używając wyrazu z nawiasu",e:"I'd ___ (RATHER) go. @ rather"};
 const OTYPES=["polish_phrase","verb_form","translation"];
