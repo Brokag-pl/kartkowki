@@ -19,9 +19,10 @@ def ix(l,v):
 def common(q):
     r=q.get('ref') or {};f=q.get('family') or q['id']
     return [q['id'],0 if f==q['id'] else f,ix(topics,q['topic']),ix(subs,q.get('sub') or ''),0 if q['level']=='B1' else 1,q['q'],q.get('hint') or '',[r.get('part'),r.get('ex'),r.get('page')] if r else 0]
-closed=load('bank.json')+load('matura.json');open_=load('open.json')+load('matura_open.json');OT=['polish_phrase','verb_form','translation']
-for q in closed: assert len(q['wrong'])==2,q['id']
-bank={'c':[common(q)+[q['correct'],*q['wrong']] for q in closed],'o':[common(q)+[OT.index(q['type']),q['answers']] for q in open_]}
+closed=load('bank.json')+load('matura.json');multi=load('multi.json');open_=load('open.json')+load('matura_open.json');OT=['polish_phrase','verb_form','translation']
+for q in closed: assert len(q['wrong']) in(2,3),q['id']
+for q in multi: assert len(q['correct'])==2 and len(q['wrong'])==2,q['id']
+bank={'c':[common(q)+[q['correct'],*q['wrong']] for q in closed],'m':[common(q)+[q['correct'],q['wrong']] for q in multi],'o':[common(q)+[OT.index(q['type']),q['answers']] for q in open_]}
 bank={'t':topics,'s':subs,**bank}
 bankjs=json.dumps(bank,ensure_ascii=False,separators=(',',':')).replace('<','\\u003c')
 
@@ -74,9 +75,9 @@ for n in('icon-192.png','icon-512.png','icon-maskable-512.png'):(OUT/'pwa'/n).wr
 (OUT/'pwa/robots.txt').write_text('User-agent: *\nDisallow: /\n')
 (OUT/'pwa/.nojekyll').write_text('')
 (OUT/'pwa/manifest.webmanifest').write_text(json.dumps({'id':'./','name':'Kartkówka 2.0','short_name':'Kartkówka 2.0','lang':'pl','start_url':'./','scope':'./','display':'standalone','background_color':'#f6f7f9','theme_color':'#174a9c','icons':[{'src':'icon-192.png','sizes':'192x192','type':'image/png'},{'src':'icon-512.png','sizes':'512x512','type':'image/png'},{'src':'icon-maskable-512.png','sizes':'512x512','type':'image/png','purpose':'maskable'}]},ensure_ascii=False,indent=1),'utf8')
-print(f'wersja {ver}: {len(closed)} zamkniętych, {len(open_)} otwartych, {len(topics)} działów, {len(subs)} poddziałów; plik {(OUT/"atlas.html").stat().st_size//1024} KB')
+print(f'wersja {ver}: {len(closed)} zamkniętych, {len(multi)} wielokrotnego wyboru, {len(open_)} otwartych, {len(topics)} działów, {len(subs)} poddziałów; plik {(OUT/"atlas.html").stat().st_size//1024} KB')
 # kontrola: żadne pytanie ani odpowiedź z banku nie może być jawnie w wersji do publikacji
 pub='\n'.join((OUT/'pwa'/n).read_text('utf8') for n in('index.html','sw.js','manifest.webmanifest'))
-leak=[q['id'] for q in closed+open_ if q['q'] in pub or (len(q.get('hint') or '')>15 and q['hint'] in pub)]
+leak=[q['id'] for q in closed+multi+open_ if q['q'] in pub or (len(q.get('hint') or '')>15 and q['hint'] in pub)]
 if leak: (OUT/'pwa/index.html').unlink();sys.exit(f'WYCIEK jawnych zadań: {leak[:5]}')
 print('wersja do publikacji: bank zaszyfrowany, brak jawnych zadań')
