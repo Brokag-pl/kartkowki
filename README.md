@@ -7,6 +7,10 @@ Baza pytań jest dostępna po podaniu hasła.
 Materiał: „Gramatyka” (B1/B2) oraz „Podręczniki”: Oxford matura podstawowa i rozszerzona,
 każdy po 14 unitów (słownictwo, minidialogi, fragmenty zdań, transformacje i gramatyka do unitu).
 
+Zadania z własnych podręczników nauczyciela mogą przychodzić osobną zaszyfrowaną paczką z serwera
+[server-books/](server-books/) (adres w `server-books/url.txt`, pusty plik ukrywa funkcję). Paczkę tworzy
+`ATLAS_PASS=… python3 tools/books.py zadania.json`; pliku z zadaniami nie ma w repozytorium.
+
 **Liczba zadań:** od 5 do 20 zamkniętych i do 5 otwartych (jedno otwarte zajmuje miejsce dwóch
 zamkniętych).
 

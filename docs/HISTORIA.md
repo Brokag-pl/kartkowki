@@ -170,3 +170,11 @@ Nowe kartki mają nowy format kodu w ramce: klucz nie mieści się w jednym sło
 bok niosą jedną połowę, a boczne drugą. Potrzebny jest czytelny jeden bok z każdej pary. Kartki
 z 3 odpowiedziami i jednym wyborem mają kod jak dawniej. Sprawdzone tylko na symulowanych zdjęciach
 (`test/test_four.py`, `test/test_four_ui.py`, `test/test_code.js 300000 src/reader.js new`).
+
+## 27. Zadania z podręczników jako osobna paczka (na gałęzi, niepublikowane)
+Zgłoszenie: nauczycielka chce kartkówek z zadań ze swoich podręczników. Nie są częścią aplikacji ani
+repozytorium: trafiają do osobnej zaszyfrowanej paczki, którą wydaje mały serwer (`server-books/`)
+tylko temu, kto zna hasło do bazy. Aplikacja pobiera ją raz i dalej działa bez internetu.
+`tools/books.py` szyfruje paczkę z pliku spoza repozytorium, `src/books.js` ją pobiera. Zadania
+widać w „Podręcznikach”. Serwer nie jest jeszcze postawiony. Sprawdzone w testach w przeglądarce
+z lokalnym serwerem; na telefonie nie.

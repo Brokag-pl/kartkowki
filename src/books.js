@@ -7,7 +7,7 @@ async function loadBooks(){
   try{const s=localStorage.getItem(BK_STORE),k=localStorage.getItem("atlas-key");if(!s||!k)return;
     const d=JSON.parse(await openBox(JSON.parse(s),await crypto.subtle.importKey("raw",b64(k),"AES-GCM",false,["decrypt"])));
     for(const c in d.books){const x=d.books[c];BOOKS[c]={name:x.name,level:x.level,ext:true};UNITS[c]=x.units;UG[c]=x.units.map(()=>[])}
-    EXTRA=d.q.map(q=>q.open?q:{...q,wrong:q.wrong.slice(0,2)}); // czwarta odpowiedź czeka na nowy układ kartki
+    EXTRA=d.q; // zadania z 3 błędnymi trafiają też na kartki z 4 odpowiedziami
     BK=null;QC=null;
   }catch(e){}
 }
