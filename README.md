@@ -22,8 +22,9 @@ Kartkówka nazywa się datą i numerem z danego dnia („25.12.2026, nr 2”). J
 urządzenie, wczytaj na nim kopię zapasową, inaczej pokaże tylko numer zapisany w ramce („Test nr 5”).
 
 ## Ziarno losowania
-„Ustawienia” → „Ziarno losowania”: dowolna liczba lub słowo, które ustala kolejność losowania zadań
-do kartkówek na tym urządzeniu. Puste pole oznacza zwykłe losowanie.
+„Ustawienia” → „Ziarno losowania”: liczba lub słowo, które ustala kolejność losowania zadań
+do kartkówek na tym urządzeniu. Przy pierwszym uruchomieniu wpisuje się samo (np. „Henryk VIII 48271”).
+Puste pole oznacza zwykłe losowanie.
 
 ## Własne zadania z Excela
 „Baza zadań i import z Excela” → „Dodaj wiele z Excela” → „Pobierz wzór pliku Excel”. Plik ma
