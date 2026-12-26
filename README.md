@@ -53,6 +53,8 @@ przykłady i spis działów. Po wypełnieniu otwiera się go na tym samym ekrani
 arkusz „Zadania”; pliki według starego wzoru też się wczytują. Ostatnia kolumna „Błędna 3” pozwala
 użyć zadania na kartce z 4 odpowiedziami; dwie poprawne oddzielone średnikiem (przy wypełnionych
 błędnych) dają zadanie wielokrotnego wyboru.
+Wczytane razem zadania można potem usunąć jednym przyciskiem w „Bazie zadań”. Własny zestaw
+usuwa się przyciskiem „Usuń” obok niego.
 
 ## Listy wyników
 Czysta kartka zapisuje się sama i aparat od razu czeka na następną. Kartka z wątpliwym
