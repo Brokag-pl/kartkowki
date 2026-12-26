@@ -22,6 +22,10 @@ kółek niż dwa, aplikacja zapyta nauczyciela. Kartki wydrukowane wcześniej sk
 **Pomyłka na kartce:** skreśl zamalowane kółko dużym X, tak żeby wystawał poza nie,
 i zamaluj właściwe. Gdy X nie jest wyraźny, aplikacja zapyta nauczyciela.
 
+**Odczyt kółek:** oprócz pomiarów zaczernienia czytnik pyta małą sieć (`src/model.js`, uczoną na
+symulowanych kartkach skryptami z `tools/model/`). Sieć działa w urządzeniu. Gdy nie ma pewności albo
+widzi skreślenie, decyduje nauczyciel.
+
 **Stan:** działa w testach symulowanych; przed pierwszą oceną sprawdź na wydruku.
 
 ## Wcześniejsze kartkówki

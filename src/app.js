@@ -573,7 +573,7 @@ function ansSeg(c,i,f,key){
 }
 function ansCtl(c,idx,f){const Q=quizOf(c.p),V=Q&&versionView(Q,c.p.ver);return idx.map(i=>`<div class="it"><b>Zadanie ${i+1}</b>${V?`<span>${esc(V.closed[i].q.q)}</span>`:""}${ansSeg(c,i,f,c.p.key[i])}</div>`).join("")}
 const osum=c=>c.open.reduce((a,x)=>a+(x||0),0);
-const WT={multi:"Zaznaczono więcej niż jedno kółko.",count:"Zaznaczono inną liczbę kółek niż dwa.",faint:"Krzyżyk, blady albo wymazany ślad.",stray:"Kreska wychodzi poza kółko. Może być przekreślone.",lost:"Nie widać dobrze kółek w tym miejscu."};
+const WT={multi:"Zaznaczono więcej niż jedno kółko.",count:"Zaznaczono inną liczbę kółek niż dwa.",faint:"Krzyżyk, blady albo wymazany ślad.",stray:"Kreska wychodzi poza kółko. Może być przekreślone.",lost:"Nie widać dobrze kółek w tym miejscu.",check:"Nie mam pewności, co tu zaznaczono. Sprawdź na wycinku."};
 function pic(c){if(!c)return"";if(!c.u){const v=document.createElement("canvas");v.width=c.w;v.height=c.h;const x=v.getContext("2d"),d=x.createImageData(c.w,c.h);for(let i=0;i<c.d.length;i++){d.data[4*i]=d.data[4*i+1]=d.data[4*i+2]=c.d[i];d.data[4*i+3]=255}x.putImageData(d,0,0);c.u=v.toDataURL("image/png")}return`<img class="cr" src="${c.u}" alt="Wycinek kartki">`}
 SC.review=()=>{const c=pend;if(!c)return gone();const n0=c.number>=1&&c.number<=39,left=(n0?0:1)+c.answers.filter(a=>a===null).length+(c.p.o?c.open.filter(x=>x==null).length:0),todo=c.nd||c.marks.length;
   const row=i=>`<div class="it ${c.answers[i]===null?"miss":""}"><b>Zadanie ${i+1}</b><span>${WT[c.why&&c.why[i]]||""}${c.guess&&c.guess[i]>=0?` <b>Propozycja: ${letters(c.guess[i],c.p.m)}.</b>`:""}</span>${pic(c.crops[i])}${ansSeg(c,i,redo)}</div>`;

@@ -192,3 +192,15 @@ Przy każdym zestawie w kroku 1 jest teraz „Usuń” z pytaniem i „Cofnij”
 z Excela mają w „Bazie zadań” swoją listę i przycisk „Usuń te zadania” (da się je przywrócić
 przez „Pokaż: usunięte”). Zapisane i wydrukowane kartkówki się nie zmieniają. Sprawdzone w testach;
 na telefonie nie.
+
+## 30. Model oceniający kółka (przygotowany, nieopublikowany)
+Zgłoszenie: po przysłaniu zdjęć wypełnionych kartek: spróbować wytrenować model do ich rozpoznawania.
+Dodana mała sieć (`src/model.js`, ok. 54 tys. liczb), która ocenia pojedyncze kółko: puste,
+zamalowane, skreślone, częściowe. Działa w telefonie, bez internetu. Uczona tylko na symulowanych
+kartkach (`tools/model/`); rodzaje znaków w symulacji dobrano po obejrzeniu prawdziwych zdjęć.
+Czytnik przyjmuje jej zdanie ostrożnie: przyjmuje sam wątpliwy rząd tylko przy jednym wyraźnie
+zamalowanym kółku i reszcie pustej, a skreślenia zawsze zostawia nauczycielowi. Może też podważyć
+pewny odczyt. Przy 4 odpowiedziach i wielokrotnym wyborze nie działa. Na 12 prawdziwych kartkach
+pytań o zadania zamknięte jest 31 zamiast 41, o otwarte 12 zamiast 33, bez cichych błędów.
+W symulacji (1500 kart): pytań 6969 zamiast 7999, cichych błędów 3 zamiast 12.
+Na telefonie nie sprawdzone.
