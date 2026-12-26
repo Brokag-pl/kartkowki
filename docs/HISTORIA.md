@@ -161,3 +161,12 @@ Przy wyborze materiału są teraz dwa przyciski: „Gramatyka” i „Podręczni
 guziki „Oxford matura podstawowa” i „Oxford matura rozszerzona”, a po wybraniu jej unity.
 Kolejny podręcznik to nowy wpis w `BOOKS` (oraz jego unity w `UNITS` i `UG`); kody działów
 kartkówek i druk się nie zmieniły. Skaner jest nietknięty. Sprawdzone w testach; na telefonie nie.
+
+## 26. Cztery odpowiedzi i wielokrotny wybór (na gałęzi, niepublikowane)
+Zgłoszenie: opcja 4 odpowiedzi zamiast 3 oraz wielokrotny wybór; brakujące błędne odpowiedzi dopisać.
+Wielokrotny wybór to zawsze dwie dobre odpowiedzi (ustalone tego samego dnia). Każde zadanie zamknięte
+dostało trzecią błędną odpowiedź, doszło 195 zadań z dwiema dobrymi (po 3 na poddział gramatyczny).
+Nowe kartki mają nowy format kodu w ramce: klucz nie mieści się w jednym słowie, więc górny i dolny
+bok niosą jedną połowę, a boczne drugą. Potrzebny jest czytelny jeden bok z każdej pary. Kartki
+z 3 odpowiedziami i jednym wyborem mają kod jak dawniej. Sprawdzone tylko na symulowanych zdjęciach
+(`test/test_four.py`, `test/test_four_ui.py`, `test/test_code.js 300000 src/reader.js new`).

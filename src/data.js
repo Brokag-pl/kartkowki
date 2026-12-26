@@ -62,12 +62,14 @@ function makeBook(sheets){
     ["xl/styles.xml",H+`<styleSheet xmlns="${N}spreadsheetml/2006/main"><fonts count="4"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="16"/><name val="Calibri"/></font><font><b/><sz val="12"/><name val="Calibri"/></font></fonts><fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFDCE6F7"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFD58A"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="7">${XF(0,0,0)+XF(0,1,2)+XF(49,0,0)+XF(0,0,0,1)+XF(0,2,0)+XF(0,1,3)+XF(0,3,0)}</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`],
     ...sheets.map(([,rows,widths,o={}],k)=>[`xl/worksheets/sheet${k+1}.xml`,H+`<worksheet xmlns="${N}spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0">${o.free?"":'<pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/>'}</sheetView></sheetViews><cols>${widths.map((w,i)=>`<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"${o.text?' style="2"':""}/>`).join("")}</cols><sheetData>${rows.map((r,i)=>`<row r="${i+1}">${r.map((v,j)=>v===""?"":cell(v,j,i+1,o)).join("")}</row>`).join("")}</sheetData>${o.lists?`<dataValidations count="${o.lists.length}">${o.lists.map(([ref,f])=>`<dataValidation type="list" allowBlank="1" showErrorMessage="0" sqref="${ref}"><formula1>${esc(f)}</formula1></dataValidation>`).join("")}</dataValidations>`:""}</worksheet>`])]);
 }
-const COLS=["Pytanie","Poprawna odpowiedź","Błędna 1","Błędna 2","Dział","Poddział","Poziom","Wskazówka","Źródło"],CW=[52,34,18,18,34,34,9,34,24];
+const COLS=["Pytanie","Poprawna odpowiedź","Błędna 1","Błędna 2","Dział","Poddział","Poziom","Wskazówka","Źródło","Błędna 3"],CW=[52,34,18,18,34,34,9,34,24,18];
 const EXAMPLES=[
   ["She ___ to school every day.","goes","go","going","Czasy teraźniejsze i przeszłe","Present Simple","B1","He/she/it: końcówka -s","Własne"],
   ["I have lived here ___ 2015.","since","for","from","Przyimki","czas","B1","","Podręcznik, s. 12"],
   ["When I was a child, I ___ (grać w szachy) every Sunday.","used to play chess; would play chess; played chess","","","Czasy teraźniejsze i przeszłe","","B2","Zadanie otwarte: bez błędnych odpowiedzi",""],
   ["By the time we arrived, the film ___ (START).","had started","","","Czasy teraźniejsze i przeszłe","Past Perfect","B2","",""],
+  ["Which words can complete: I ___ swim when I was five?","could; was able to","can","must","Czasowniki modalne, posiłkowe i pytania","","B1","Dwie dobre odpowiedzi: zadanie wielokrotnego wyboru",""],
+  ["He ___ football on Sundays.","plays","play","playing","Czasy teraźniejsze i przeszłe","Present Simple","B1","","","is play"],
   ["„Żałuję, że nie mieszkam bliżej szkoły.”","I wish I lived closer to school.; I wish I lived nearer to school.","","","I wish / nierealna przeszłość","","B2","",""]];
 /* [rodzaj wiersza, lewa kolumna, prawa]: t tytuł, h śródtytuł, p zwykły */
 const HELP=[["t","Jak dodać własne zadania"],
@@ -78,7 +80,9 @@ const HELP=[["t","Jak dodać własne zadania"],
   ["h","Kolumny (pomarańczowe trzeba wypełnić zawsze)"],
   ["p","Pytanie","Zdanie po angielsku z luką ___ (trzy podkreślenia). Tylko jedna luka. Zdanie do przetłumaczenia na angielski wpisz bez luki."],
   ["p","Poprawna odpowiedź","W zadaniu otwartym można podać kilka poprawnych odpowiedzi, oddzielonych średnikiem."],
-  ["p","Błędna 1, Błędna 2","Zadanie zamknięte (A, B, C): wpisz obie. Zadanie otwarte: zostaw obie puste."],
+  ["p","Błędna 1, Błędna 2","Zadanie zamknięte: wpisz obie. Zadanie otwarte: zostaw wszystkie błędne puste."],
+  ["p","Błędna 3","Ostatnia kolumna. Wpisz, żeby zadanie mogło trafić na kartkę z 4 odpowiedziami."],
+  ["p","Wielokrotny wybór","W kolumnie „Poprawna odpowiedź” wpisz dwie odpowiedzi oddzielone średnikiem, do tego jedną albo dwie błędne (razem 3 albo 4)."],
   ["p","Dział","Wybierz z listy (strzałka przy komórce) albo wpisz własny. Pusty: aplikacja użyje działu wybranego na ekranie importu."],
   ["p","Poddział","Stoi obok działu. Lista pokazuje poddziały działu wybranego w tym wierszu. Można wpisać własny albo zostawić pusty."],
   ["p","Poziom","B1 albo B2. Pusty: poziom wybrany na ekranie importu."],
@@ -99,7 +103,7 @@ function templateSheets(tree){
     ["Przykłady",[COLS,...EXAMPLES],CW,{style:head}],
     ["Działy",lists,[34,44,4,34]]];
 }
-const HMAP={q:["pytanie","tresc","question","q","zdanie"],c:["poprawnaodpowiedz","poprawna","poprawne","odpowiedz","odpowiedzi","correct","answers"],w1:["bledna1","blednaodpowiedz1","bledna","wrong1"],w2:["bledna2","blednaodpowiedz2","wrong2"],topic:["dzial","temat","kategoria","topic"],level:["poziom","level"],hint:["wskazowka","podpowiedz","hint"],src:["zrodlo","zrodlothomsonmartinet","source","ref"],sub:["poddzial","podkategoria","sub"]};
+const HMAP={q:["pytanie","tresc","question","q","zdanie"],c:["poprawnaodpowiedz","poprawna","poprawne","odpowiedz","odpowiedzi","correct","answers"],w1:["bledna1","blednaodpowiedz1","bledna","wrong1"],w2:["bledna2","blednaodpowiedz2","wrong2"],w3:["bledna3","blednaodpowiedz3","wrong3"],topic:["dzial","temat","kategoria","topic"],level:["poziom","level"],hint:["wskazowka","podpowiedz","hint"],src:["zrodlo","zrodlothomsonmartinet","source","ref"],sub:["poddzial","podkategoria","sub"]};
 const flat=s=>String(s||"").toLowerCase().replace(/ł/g,"l").normalize("NFD").replace(/[^a-z0-9]/g,"");
 const clean=s=>String(s??"").replace(/[\s\u00a0]+/g," ").trim();
 const keyOf=q=>clean(q.q).toLowerCase().replace(/_{2,}/g,"_").replace(/[’‘]/g,"'").replace(/[^\p{L}\p{N}_' ]/gu,"").replace(/ +/g," ").trim()+"|"+(q.open?"o":clean(q.correct).toLowerCase());
@@ -108,12 +112,15 @@ function openType(q){if(!/___/.test(q))return"translation";const m=q.match(/\(([
 /* sprawdza jedno pytanie; zwraca listę błędów po polsku */
 function checkQ(q){
   const e=[];if(!q.q)e.push("brak treści pytania");
-  const all=[q.q,...(q.open?q.answers:[q.correct,...q.wrong]),q.hint||"",typeof q.ref==="string"?q.ref:""];
+  const all=[q.q,...(q.open?q.answers:[q.correct,...(q.also||[]),...q.wrong]),q.hint||"",typeof q.ref==="string"?q.ref:""];
   if((q.q.match(/_{2,}/g)||[]).length>1)e.push("w pytaniu ma być tylko jedna luka ___");
   if(q.open){if(!q.answers.length)e.push("brak wzorcowej odpowiedzi");if(q.q&&!fitOpen(q.q))e.push("pytanie jest za długie, żeby zmieścić się na karcie")}
-  else{if(!q.correct)e.push("brak poprawnej odpowiedzi");if(q.wrong.length<2||q.wrong.some(x=>!x))e.push("potrzebne są dwie błędne odpowiedzi (albo żadna, jeśli to zadanie otwarte)");
-    const o=[q.correct,...q.wrong].filter(Boolean).map(x=>x.toLowerCase());if(new Set(o).size<o.length)e.push("odpowiedzi się powtarzają");
-    if(q.q&&!fitQ(q.q))e.push("pytanie jest za długie, żeby zmieścić się na karcie");[q.correct,...q.wrong].forEach(x=>{if(x&&!fitO("B) "+x))e.push(`odpowiedź „${x}” jest za długa`)})}
+  else{const also=q.also||[],n=1+also.length+q.wrong.length;if(!q.correct)e.push("brak poprawnej odpowiedzi");
+    if(!also.length){if(q.wrong.length<2||q.wrong.some(x=>!x))e.push("potrzebne są dwie błędne odpowiedzi (albo żadna, jeśli to zadanie otwarte)")}
+    else if(also.length!==1||n<3||n>4)e.push("wielokrotny wybór: dwie poprawne i jedna albo dwie błędne");
+    if(q.wrong.length>3)e.push("najwyżej trzy błędne odpowiedzi");
+    const o=[q.correct,...also,...q.wrong].filter(Boolean).map(x=>x.toLowerCase());if(new Set(o).size<o.length)e.push("odpowiedzi się powtarzają");
+    if(q.q&&!fitQ(q.q))e.push("pytanie jest za długie, żeby zmieścić się na karcie");[q.correct,...also,...q.wrong].forEach(x=>{if(x&&!fitO("B) "+x))e.push(`odpowiedź „${x}” jest za długa`)})}
   const b=all.map(badChar).find(Boolean);if(b)e.push(`znaku „${b}” nie da się wydrukować`);
   return e;
 }
@@ -124,10 +131,10 @@ function rowsToQuestions(rows,def,resolve,known){
   rows.forEach((r,i)=>{r=r.map(clean);if(!r.some(Boolean))return;
     if(!map){const h=r.map(flat),m={};for(const k in HMAP){const j=h.findIndex(x=>x&&HMAP[k].includes(x));if(j>=0)m[k]=j}
       if(m.q!==undefined&&m.c!==undefined){map=m;return}
-      map=old?{q:0,c:1,w1:2,w2:3,topic:4,level:5,hint:6,src:7,sub:8}:{q:0,c:1,w1:2,w2:3,topic:4,sub:5,level:6,hint:7,src:8}}
-    const v=k=>map[k]===undefined?"":r[map[k]]||"",w=[v("w1"),v("w2")].filter(Boolean),open=!w.length,lv=v("level").toUpperCase().replace(/\s/g,"");
+      map=old?{q:0,c:1,w1:2,w2:3,topic:4,level:5,hint:6,src:7,sub:8}:{q:0,c:1,w1:2,w2:3,topic:4,sub:5,level:6,hint:7,src:8,w3:9}}
+    const v=k=>map[k]===undefined?"":r[map[k]]||"",w=[v("w1"),v("w2"),v("w3")].filter(Boolean),open=!w.length,lv=v("level").toUpperCase().replace(/\s/g,"");
     const[tp,sb]=resolve(v("topic"),v("sub"),def),q={open,level:lv||def.level,topic:tp,sub:sb,q:normGap(v("q")),hint:v("hint"),ref:v("src")};
-    if(open){q.type=openType(q.q);q.answers=v("c").split(";").map(clean).filter(Boolean)}else{q.correct=v("c");q.wrong=w}
+    if(open){q.type=openType(q.q);q.answers=v("c").split(";").map(clean).filter(Boolean)}else{const[c="",...also]=v("c").split(";").map(clean).filter(Boolean);q.correct=c;if(also.length)q.also=also;q.wrong=w}
     const err=checkQ(q);if(!["B1","B2"].includes(q.level))err.push(`poziom „${v("level")}”: wpisz B1 albo B2`);
     const k=keyOf(q),dup=!err.length&&seen.has(k);if(!err.length)seen.add(k);out.push({row:i+1,q,err,dup})});
   return out;
