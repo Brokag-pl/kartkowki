@@ -141,3 +141,10 @@ i drukują się jak dawniej; format ramki się nie zmienił. Ziarno losowania: s
 się ręcznie, dwa urządzenia powtórzą tę samą kartkówkę tylko przy tej samej historii; pewniejsza jest
 kopia zapasowa. Na innym urządzeniu niż to, na którym powstała kartkówka, wyniki pokazują „Test nr”
 z ramki, a nie datę z kartki. Sprawdzone w `test/test_archive.py`; na telefonie i wydruku jeszcze nie.
+
+## 23. Podręczniki
+Zgłoszenie: zamiast „Matura podst.” i „Matura rozsz.” ma być dział z nazwami podręczników.
+Przy wyborze materiału są teraz dwa przyciski: „Gramatyka” i „Podręczniki”. W „Podręcznikach” są
+guziki „Oxford matura podstawowa” i „Oxford matura rozszerzona”, a po wybraniu jej unity.
+Kolejny podręcznik to nowy wpis w `BOOKS` (oraz jego unity w `UNITS` i `UG`); kody działów
+kartkówek i druk się nie zmieniły. Skaner jest nietknięty. Sprawdzone w testach; na telefonie nie.
