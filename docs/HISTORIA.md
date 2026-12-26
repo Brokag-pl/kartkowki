@@ -154,3 +154,10 @@ Worker z bazą D1, darmowy plan) dostaje tylko paczki zaszyfrowane na urządzeni
 urządzeń zrobione bez internetu scalają się po jednym wyniku; dwa różne wyniki tego samego ucznia
 pokazują się do wyboru, a skasowanie nigdy nie wygrywa z poprawką. Sprawdzone w `test/test_sync.py`
 na serwerze lokalnym i w Cloudflare; na prawdziwym telefonie jeszcze nie.
+
+## 25. Podręczniki
+Zgłoszenie: zamiast „Matura podst.” i „Matura rozsz.” ma być dział z nazwami podręczników.
+Przy wyborze materiału są teraz dwa przyciski: „Gramatyka” i „Podręczniki”. W „Podręcznikach” są
+guziki „Oxford matura podstawowa” i „Oxford matura rozszerzona”, a po wybraniu jej unity.
+Kolejny podręcznik to nowy wpis w `BOOKS` (oraz jego unity w `UNITS` i `UG`); kody działów
+kartkówek i druk się nie zmieniły. Skaner jest nietknięty. Sprawdzone w testach; na telefonie nie.

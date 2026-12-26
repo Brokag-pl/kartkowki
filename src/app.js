@@ -56,7 +56,8 @@ const TN={"present and past tenses":"Czasy teraźniejsze i przeszłe","present p
 const SN={"other phrasal verbs":"inne phrasal verbs","after verbs & adjectives":"po czasownikach i przymiotnikach","time":"czas","place, movement & set phrases":"miejsce, ruch i stałe zwroty","question tags":"question tags (…, isn't it?)","so / neither & short answers":"so / neither i krótkie odpowiedzi","question word order":"szyk pytania","zero article":"bez przedimka","one & possessives":"one i zaimki dzierżawcze","special passive constructions":"szczególne konstrukcje bierne","reported commands & requests":"polecenia i prośby","reported statements":"zdania oznajmujące","reported questions":"pytania","reporting verbs":"czasowniki wprowadzające","time conjunctions":"spójniki czasu","-ing after prepositions & expressions":"-ing po przyimkach i zwrotach","shall / will you (offers, requests)":"shall / will you (propozycje, prośby)"};
 /* matura: działy „PP01”…„PR14” = unity repetytoriów; gramatyka unitu to istniejące poddziały bazy */
 const UNITS={PP:["Człowiek","Dom","Szkoła","Praca","Życie rodzinne i towarzyskie","Żywienie","Zakupy i usługi","Podróżowanie i turystyka","Kultura","Sport","Zdrowie","Nauka i technika","Świat przyrody","Państwo i społeczeństwo"]};UNITS.PR=UNITS.PP;
-const SRCN={PP:"Matura podstawowa",PR:"Matura rozszerzona"};
+/* podręczniki do wyboru materiału; kolejny podręcznik to wpis tutaj i w UNITS oraz UG pod tym samym kodem */
+const BOOKS={PP:{name:"Oxford matura podstawowa",level:"B1"},PR:{name:"Oxford matura rozszerzona",level:"B2"}};
 const unitOf=t=>/^P[PR]\d\d$/.test(t)?{b:t.slice(0,2),u:+t.slice(2)}:null;
 const K_PT="present and past tenses|",K_PF="present perfect|",K_FU="future forms|",K_CO="conditionals|",K_PA="passive|",K_RS="reported speech|",K_MP="modals + perfect infinitive|",K_AX="auxiliaries & questions|",K_IG="infinitive/gerund|",K_UW="unreal past & wishes|",K_TC="time clauses|",K_AR="articles|",K_PR="prepositions|",K_PV="phrasal verbs|";
 const UG={PP:[
@@ -239,19 +240,23 @@ SC.prep=()=>{const p=prep(),sets=Object.values(D.sets).sort((a,b)=>b.t-a.t);
   <label class="f">Klasa (można pominąć)<input type="text" id="pcls" maxlength="30" value="${esc(p.cls)}" placeholder="np. 2b"${inp(v=>p.cls=v)}><small>Nie drukuje się. Pomaga potem znaleźć kartkówkę.</small></label>
   ${quizzes().length?btn("Wcześniejsze kartkówki","undo",()=>go("old")):""}
   <div class="stick">${btn(p.setId?"Dalej: podgląd":"Dalej: wybór działów","nx",()=>{const b=badChar(p.title);if(b)return info("Zmień tytuł",`Znaku „${esc(b)}” nie da się wydrukować.`);p.setId?tryCompose():go("topics")},"p")}</div></div>`};
-const bookSeg=p=>seg(["Gramatyka","Matura podst.","Matura rozsz."],["","PP","PR"].indexOf(p.book||""),i=>{const b=["","PP","PR"][i];if(b===(p.book||""))return;p.book=b;p.subs=[];if(b)p.level=b==="PP"?"B1":"B2";openT.clear();redo()},"","Skąd zadania");
+/* p.book = wybrany podręcznik ("" to gramatyka), p.pick = właśnie wybierany podręcznik */
+const bookSeg=p=>seg(["Gramatyka","Podręczniki"],p.pick||p.book?1:0,i=>{if(i)p.pick=!p.book;else{p.pick=false;if(p.book){p.book="";p.subs=[];openT.clear()}}redo()},"","Skąd zadania");
+function bookList(p){return`${bar("Przygotuj kartkówkę")}<div class="bd" style="gap:9px"><div><div class="step">Krok 2 z 3</div><h2>Który podręcznik?</h2></div>${bookSeg(p)}
+  ${Object.entries(BOOKS).map(([b,x])=>btn(x.name,"book",()=>{if(b!==p.book){p.book=b;p.subs=[];openT.clear()}p.pick=false;redo()},b===p.book?"sel":"")).join("")}</div>`}
 function maturaTopics(p,book){
-  p.level=book==="PP"?"B1":"B2";
+  p.level=BOOKS[book].level;
   const lv=live().filter(q=>q.level===p.level).filter(fits),cnt=new Map();for(const q of lv){const k=q.topic+"|"+(q.sub||"");cnt.set(k,(cnt.get(k)||0)+1)}
   const S=new Set(p.subs),pool=poolFor(p),c=famCount(pool.filter(q=>!q.open)),o=famCount(pool.filter(q=>q.open)),setS=()=>{p.subs=[...S];redo()};
   const T=UNITS[book].map((name,i)=>{const t=book+String(i+1).padStart(2,"0"),own=["Słownictwo","Minidialogi","Tłumaczenie fragmentów","Transformacje i słowotwórstwo"].map(s=>[t+"|"+s,s]),gr=UG[book][i].map(k=>[k,"Gramatyka: "+sName(k.split("|")[1])]);
     const L=[...own,...gr].filter(x=>cnt.get(x[0])),ks=L.map(x=>x[0]),n=ks.filter(k=>S.has(k)).length,op=openT.has(t),title=`Unit ${i+1} · ${name}`;
     return`<div class="top">${opt("ck",n===ks.length?1:n?2:0,esc(title),n&&n<ks.length?`wybrano ${n} z ${ks.length}`:"",String(ks.reduce((a,k)=>a+cnt.get(k),0)),()=>{ks.forEach(k=>n===ks.length?S.delete(k):S.add(k));setS()})}${btn("",op?"x":"dn",()=>{op?openT.delete(t):openT.add(t);redo()},"",`aria-expanded="${op}" aria-label="${op?"Zwiń":"Pokaż szczegóły"}: ${esc(title)}"`)}</div>${op?`<div class="subs">${L.map(([k,label])=>opt("ck",S.has(k),esc(label),"",String(cnt.get(k)),()=>{S.has(k)?S.delete(k):S.add(k);setS()})).join("")}</div>`:""}`}).join("");
   return`${bar("Przygotuj kartkówkę")}<div class="bd" style="gap:9px"><div><div class="step">Krok 2 z 3</div><h2>Który unit?</h2><small>Zaznacz unit. Strzałka po prawej pozwala wybrać np. tylko słownictwo.</small></div>${bookSeg(p)}
+  <p><b>${BOOKS[book].name}</b></p>${btn("Inny podręcznik","back",()=>{p.pick=true;redo()})}
   ${btn("Odznacz wszystko","x",()=>{S.clear();setS()})}${T}
   <div class="stick"><p>Zadań do wyboru: <b>${c}</b> zamkniętych${p.o?` i <b>${o}</b> otwartych`:""}.</p>${btn("Dalej: podgląd","nx",()=>tryCompose(),"p")}</div></div>`;
 }
-SC.topics=()=>{const p=prep(),book=p.book||"";if(book)return maturaTopics(p,book);
+SC.topics=()=>{const p=prep(),book=p.book||"";if(p.pick)return bookList(p);if(book)return maturaTopics(p,book);
   const lv=live().filter(q=>!unitOf(q.topic)&&(p.level==="mix"||q.level===p.level)).filter(fits),tree=topicTree(lv),S=new Set(p.subs),pool=poolFor(p),c=famCount(pool.filter(q=>!q.open)),o=famCount(pool.filter(q=>q.open));
   const setS=()=>{p.subs=[...S];redo()},T=tree.map(([t,m])=>{const ks=[...m.keys()].map(s=>t+"|"+s),n=ks.filter(k=>S.has(k)).length,op=openT.has(t),sum=[...m.values()].reduce((a,b)=>a+b,0);
     return`<div class="top">${opt("ck",n===ks.length?1:n?2:0,esc(tName(t)),n&&n<ks.length?`wybrano ${n} z ${ks.length}`:"",String(sum),()=>{ks.forEach(k=>n===ks.length?S.delete(k):S.add(k));setS()})}${btn("",op?"x":"dn",()=>{op?openT.delete(t):openT.add(t);redo()},"",`aria-expanded="${op}" aria-label="${op?"Zwiń":"Pokaż szczegóły"}: ${esc(tName(t))}"`)}</div>${op?`<div class="subs">${[...m].sort((a,b)=>sName(a[0]).localeCompare(sName(b[0]))).map(([s,k])=>opt("ck",S.has(t+"|"+s),esc(sName(s)),"",String(k),()=>{const x=t+"|"+s;S.has(x)?S.delete(x):S.add(x);setS()})).join("")}</div>`:""}`}).join("");
