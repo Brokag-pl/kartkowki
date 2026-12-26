@@ -141,3 +141,11 @@ i drukują się jak dawniej; format ramki się nie zmienił. Ziarno losowania: s
 się ręcznie, dwa urządzenia powtórzą tę samą kartkówkę tylko przy tej samej historii; pewniejsza jest
 kopia zapasowa. Na innym urządzeniu niż to, na którym powstała kartkówka, wyniki pokazują „Test nr”
 z ramki, a nie datę z kartki. Sprawdzone w `test/test_archive.py`; na telefonie i wydruku jeszcze nie.
+
+## 23. Komputer i telefon
+Zgłoszenie: dane mają się same synchronizować między komputerem a telefonem po wpisaniu kodu.
+Jest ekran „Komputer i telefon”: kod z 20 znaków albo kod QR, łączy się raz. Serwer (Cloudflare
+Worker z bazą D1, darmowy plan) dostaje tylko paczki zaszyfrowane na urządzeniu. Zmiany z obu
+urządzeń zrobione bez internetu scalają się po jednym wyniku; dwa różne wyniki tego samego ucznia
+pokazują się do wyboru, a skasowanie nigdy nie wygrywa z poprawką. Sprawdzone w `test/test_sync.py`
+na lokalnym serwerze; na prawdziwym telefonie i w Cloudflare jeszcze nie.

@@ -89,3 +89,7 @@ zamalowanych kółek. Warunek poprawki zaostrzono i wszystkie testy powtórzono.
 - Kod w ramce, po 2,8 mln celowo zniszczonych ramek: 3 błędnie przyjęte (przed zmianą 7).
 - Po połączeniu z nowym czytnikiem kółek: te same testy, 448 zdjęć według układów, 0 błędnych
   odczytów; pytań o potwierdzenie na nowych układach nie jest więcej niż na starych.
+
+## Komputer i telefon
+`test/test_sync.py`: dwa i trzy urządzenia, lokalna kopia serwera. 27 sprawdzeń bez błędów, m.in.
+praca bez internetu na obu, sprzeczne wyniki, kosz, łączenie linkiem z QR i odłączenie.
