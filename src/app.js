@@ -58,7 +58,7 @@ const SN={"other phrasal verbs":"inne phrasal verbs","after verbs & adjectives":
 const UNITS={PP:["Człowiek","Dom","Szkoła","Praca","Życie rodzinne i towarzyskie","Żywienie","Zakupy i usługi","Podróżowanie i turystyka","Kultura","Sport","Zdrowie","Nauka i technika","Świat przyrody","Państwo i społeczeństwo"]};UNITS.PR=UNITS.PP;
 /* podręczniki do wyboru materiału; kolejny podręcznik to wpis tutaj i w UNITS oraz UG pod tym samym kodem */
 const BOOKS={PP:{name:"Oxford matura podstawowa",level:"B1"},PR:{name:"Oxford matura rozszerzona",level:"B2"}};
-const unitOf=t=>/^[PS][PR]\d\d$/.test(t)?{b:t.slice(0,2),u:+t.slice(2)}:null;
+const unitOf=t=>/^(?:[PS][PR]|GT|SL)\d\d$/.test(t)?{b:t.slice(0,2),u:+t.slice(2)}:null;
 const K_PT="present and past tenses|",K_PF="present perfect|",K_FU="future forms|",K_CO="conditionals|",K_PA="passive|",K_RS="reported speech|",K_MP="modals + perfect infinitive|",K_AX="auxiliaries & questions|",K_IG="infinitive/gerund|",K_UW="unreal past & wishes|",K_TC="time clauses|",K_AR="articles|",K_PR="prepositions|",K_PV="phrasal verbs|";
 const UG={PP:[
  [K_PT+"Present Simple",K_PT+"Present Continuous",K_AR+"a / an",K_AR+"the",K_AR+"zero article"],
@@ -141,7 +141,7 @@ function usage(){const m=new Map();for(const q of Object.values(D.quiz))for(cons
 function rng(seed){let h=2166136261;for(const c of seed)h=Math.imul(h^c.codePointAt(0),16777619);
   return()=>{let t=h=h+0x6D2B79F5|0;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296}}
 const shuf=(a,r=Math.random)=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
-const headKind=q=>unitOf(q.topic)&&q.sub==="Minidialogi"?"M":BOOKS[unitOf(q.topic)?.b]?.ext?(q.sub==="Parafrazy zdań"?"P":q.sub==="Tłumaczenie fragmentów"?"N":"W"):["for / since","time conjunctions"].includes(q.sub)?"W":["present and past tenses","present perfect","future forms"].includes(q.topic)?"T":q.topic==="conditionals"?"C":["articles","prepositions","phrasal verbs"].includes(q.topic)||!TN[q.topic]?"W":"F";
+const headKind=q=>unitOf(q.topic)&&q.sub==="Minidialogi"?"M":BOOKS[unitOf(q.topic)?.b]?.ext?(q.sub==="Niepasujące słowo"?"O":q.sub==="Parafrazy zdań"?"P":q.sub==="Tłumaczenie fragmentów"?"N":"W"):["for / since","time conjunctions"].includes(q.sub)?"W":["present and past tenses","present perfect","future forms"].includes(q.topic)?"T":q.topic==="conditionals"?"C":["articles","prepositions","phrasal verbs"].includes(q.topic)||!TN[q.topic]?"W":"F";
 
 /* zadanie zamknięte ułożone na k odpowiedzi: dobre (jedna, przy wielokrotnym wyborze dwie) i tyle błędnych, ile trzeba; null = za mało */
 function sized(q,k){
@@ -176,7 +176,7 @@ function compose(p,avoid=new Set()){
   if(p.o&&open.length<p.o&&p.fill){const more=live().filter(q=>q.open&&fits(q)&&(p.level==="mix"||p.setId||q.level===p.level)),a=draw(more,p.o-open.length,use,fam,avoid,r);extra=a.length;open=open.concat(a)}
   const closed=draw(pool.filter(q=>!q.open),p.n,use,fam,avoid,r);
   if(closed.length<p.n||open.length<p.o)return{err:{c:closed.length,o:open.length}};
-  let kinds=closed.map(headKind);const cnt=()=>["T","C","F","P","N","W","M"].map(k=>[k,kinds.filter(x=>x===k).length]).filter(x=>x[1]);
+  let kinds=closed.map(headKind);const cnt=()=>["T","C","F","P","N","W","O","M"].map(k=>[k,kinds.filter(x=>x===k).length]).filter(x=>x[1]);
   for(const[a,b]of[["C","F"],["T","F"],["F","W"],["N","W"],["P","W"]])if(cnt().length>3)kinds=kinds.map(k=>k===a?b:k);
   const G=cnt(),C=G.flatMap(([k])=>closed.filter((_,i)=>kinds[i]===k)),O=OTYPES.flatMap(t=>open.filter(q=>q.type===t)),g=[0,1,2].map(i=>G[i]?G[i][1]:0),oc=p.o?OTYPES.map(t=>O.filter(q=>q.type===t).length):null;
   const ver=()=>{const c=[],o=[];let b=0;for(const n of g){for(const i of shuf(Array.from({length:n},(_,j)=>b+j),r))c.push([i,shuf([0,1,2,3].slice(0,k),r)]);b+=n}b=0;for(const n of oc||[]){o.push(...shuf(Array.from({length:n},(_,j)=>b+j),r));b+=n}return{c,o}};
@@ -187,7 +187,7 @@ function compose(p,avoid=new Set()){
   for(let i=0;i<50&&v1.c.filter((x,j)=>good(x)===good(v0.c[j])).length>p.n*.45;i++)v1=mk();
   let uid;do uid=Math.floor(Math.random()*256);while(D.quiz[p.num+"-"+uid]);
   const t=Date.now(),d=isoDay(t);
-  return{id:p.num+"-"+uid,num:p.num,uid,t,d,dn:dayNo(d),cls:(p.cls||"").trim(),title:p.title.trim()||"Kartkówka",level:p.setId?(l=>l.size>1?"mix":[...l][0])(new Set([...C,...O].map(q=>q.level))):p.level,ex:p.ex,g,o:oc,ox:O.some(q=>q.sub==="Transformacje i słowotwórstwo"),heads:G.map(([k])=>HEADC[k]),closed:C.map(strip),open:O.map(strip),v:[v0,v1],extra,...(k===4&&{k}),...(m&&{m:1})};
+  return{id:p.num+"-"+uid,num:p.num,uid,t,d,dn:dayNo(d),cls:(p.cls||"").trim(),title:p.title.trim()||"Kartkówka",level:p.setId?(l=>l.size>1?"mix":[...l][0])(new Set([...C,...O].map(q=>q.level))):p.level,ex:p.ex,g,o:oc,ox:O.some(q=>q.sub==="Transformacje i słowotwórstwo"),...(O.some(q=>q.sub===PAIRS)&&{oh:1}),heads:G.map(([k])=>HEADC[k]),closed:C.map(strip),open:O.map(strip),v:[v0,v1],extra,...(k===4&&{k}),...(m&&{m:1})};
 }
 function keepQuiz(Q){if(D.quiz[Q.id])return true;Q.t=Date.now();D.quiz[Q.id]=Q;return saveQuiz(Q)} // od druku kartkówka jest zamrożona
 const quizOf=p=>Object.values(D.quiz).find(q=>q.num===p.num&&q.uid===p.uid&&same(payloadOf(q,p.ver).key,p.key))||null;

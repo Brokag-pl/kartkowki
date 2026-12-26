@@ -162,7 +162,7 @@ guziki „Oxford matura podstawowa” i „Oxford matura rozszerzona”, a po wy
 Kolejny podręcznik to nowy wpis w `BOOKS` (oraz jego unity w `UNITS` i `UG`); kody działów
 kartkówek i druk się nie zmieniły. Skaner jest nietknięty. Sprawdzone w testach; na telefonie nie.
 
-## 26. Cztery odpowiedzi i wielokrotny wybór (na gałęzi, niepublikowane)
+## 26. Cztery odpowiedzi i wielokrotny wybór
 Zgłoszenie: opcja 4 odpowiedzi zamiast 3 oraz wielokrotny wybór; brakujące błędne odpowiedzi dopisać.
 Wielokrotny wybór to zawsze dwie dobre odpowiedzi (ustalone tego samego dnia). Każde zadanie zamknięte
 dostało trzecią błędną odpowiedź, doszło 195 zadań z dwiema dobrymi (po 3 na poddział gramatyczny).
@@ -171,10 +171,17 @@ bok niosą jedną połowę, a boczne drugą. Potrzebny jest czytelny jeden bok z
 z 3 odpowiedziami i jednym wyborem mają kod jak dawniej. Sprawdzone tylko na symulowanych zdjęciach
 (`test/test_four.py`, `test/test_four_ui.py`, `test/test_code.js 300000 src/reader.js new`).
 
-## 27. Zadania z podręczników jako osobna paczka (na gałęzi, niepublikowane)
+## 27. Zadania z podręczników jako osobna paczka
 Zgłoszenie: nauczycielka chce kartkówek z zadań ze swoich podręczników. Nie są częścią aplikacji ani
 repozytorium: trafiają do osobnej zaszyfrowanej paczki, którą wydaje mały serwer (`server-books/`)
 tylko temu, kto zna hasło do bazy. Aplikacja pobiera ją raz i dalej działa bez internetu.
 `tools/books.py` szyfruje paczkę z pliku spoza repozytorium, `src/books.js` ją pobiera. Zadania
-widać w „Podręcznikach”. Serwer nie jest jeszcze postawiony. Sprawdzone w testach w przeglądarce
+widać w „Podręcznikach”. Serwer stoi na Cloudflare. Sprawdzone w testach w przeglądarce
 z lokalnym serwerem; na telefonie nie.
+
+## 28. Publikacja: cztery odpowiedzi i materiały od mamy
+Zgłoszenie: „implementuj” po obejrzeniu próbki. Opublikowane razem: 3 albo 4 odpowiedzi i wielokrotny
+wybór, zadania maturalne z podręczników, próbka „Człowiek” (75 własnych zadań) i test 600 zdań po
+poprawkach (błędne klucze i zdania z dwiema dobrymi odpowiedziami; 9 niepewnych pominięto). Próbka
+i test są w tej samej zaszyfrowanej paczce co podręczniki. Nowe nagłówki: „niepasujące słowo” oraz
+zdania z jednym wspólnym słowem. Na telefonie i wydruku jeszcze niesprawdzone.

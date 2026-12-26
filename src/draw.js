@@ -78,11 +78,14 @@ const HEADC={
   C:{h:"Uzupełnij zdanie warunkowe",e:"If it rains, we ___ at home. @ will stay"},
   F:{h:"Wybierz właściwą formę",e:"She wants ___ a doctor. @ to be"},
   W:{h:"Wybierz wyraz, który pasuje do zdania",e:"She is good ___ maths. @ at"},
+  O:{h:"Wybierz słowo, które nie pasuje do pozostałych",e:""},
   M:{h:"Dokończ minidialog",e:"– Thank you! – ___ @ You're welcome."},
   P:{h:"Wybierz odpowiedź o tym samym znaczeniu",e:"We'd better go. @ should"},
   N:{h:"Wybierz tłumaczenie fragmentu w nawiasie",e:"I (lubię) ___ tea. @ like"}};
 /* nagłówek zadań otwartych, gdy wśród nich są parafrazy i słowotwórstwo */
 const HEAD_X={h:"Uzupełnij, używając wyrazu z nawiasu",e:"I'd ___ (RATHER) go. @ rather"};
+/* pary i trójki zdań stoją wśród zadań z wyrażeniem w nawiasie, więc nagłówek obejmuje oba rodzaje */
+const PAIRS="Jedno słowo do kilku zdań",HEAD_P={h:"Uzupełnij po angielsku (kilka zdań w zadaniu: to samo słowo)",e:"It’s ___. / Switch on the ___. @ light"};
 const OTYPES=["polish_phrase","verb_form","translation"];
 const HEADO=[
   {h:"Wpisz po angielsku wyrażenie z nawiasu w odpowiedniej formie",e:"She ___ (czytać książkę) now. @ is reading a book"},
@@ -141,7 +144,7 @@ function drawCard(pen,Q,ver,ox,oy,fill){
     if(!r.first)pen.line(14,r.y,196,r.y,.2,"#cccccc");pen.text(20.5,r.c+1.3,k+1+".",3.9,{b:1,a:"e"});lines(22.5,r.c,f.l,f.z);
     it.opts.forEach((t,j)=>{const x=optX(j,K),a=fill?fill.answers[k]:-1,s=LET[j]+") "+t;bub(x,r.c,Q.m?a>0&&!!(a>>j&1):a===j);lines(x+3.5,r.c,fitO(s,K)||[s],MINZ)})});
   if(P.o){band(L.band2,"Część 2. Zadania otwarte",`${zad(nOpen(P.o))} po 0–2 pkt; pola „Punkty” wypełnia nauczyciel`);
-    L.oheads.forEach(o=>head(o.t===1&&Q.ox?HEAD_X:HEADO[o.t],o));
+    L.oheads.forEach(o=>head(o.t===0&&Q.oh?HEAD_P:o.t===1&&Q.ox?HEAD_X:HEADO[o.t],o));
     L.orows.forEach((r,i)=>{const q=V.open[i],f=fitOpen(q.q)||{z:MINZ,l:wrap(gapO(q.q),173,MINZ)},b=r.y+L.oh;
       if(!r.first)pen.line(14,r.y,196,r.y,.2,"#cccccc");pen.text(20.5,r.y+5,P.n+i+1+".",3.9,{b:1,a:"e"});f.l.slice(0,2).forEach((t,j)=>pen.text(22.5,r.y+4.8+j*4.2,t,f.z));
       pen.arrow(16,b-3.2,8);pen.line(27,b-1.2,130,b-1.2,.3);pen.rect(134,b-10.45,62,10.2,{r:1.2,f:"#ffffff",s:"#23303d",sw:.4});pen.text(136,r.by,"Punkty:",3.8,B);

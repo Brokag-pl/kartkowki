@@ -6,6 +6,7 @@ Baza pytań jest dostępna po podaniu hasła.
 
 Materiał: „Gramatyka” (B1/B2) oraz „Podręczniki”: Oxford matura podstawowa i rozszerzona,
 każdy po 14 unitów (słownictwo, minidialogi, fragmenty zdań, transformacje i gramatyka do unitu).
+Zadania zamknięte mają 3 albo 4 odpowiedzi; można też wybrać wielokrotny wybór (dokładnie dwie dobre, punkt za obie).
 
 Zadania z własnych podręczników nauczyciela mogą przychodzić osobną zaszyfrowaną paczką z serwera
 [server-books/](server-books/) (adres w `server-books/url.txt`, pusty plik ukrywa funkcję). Paczkę tworzy
