@@ -1,7 +1,7 @@
 # Kartkówka 2.0
 
 Aplikacja do układania, drukowania, skanowania i oceniania kartkówek.
-Działa w przeglądarce. Wyniki zostają na urządzeniu użytkownika.
+Działa w przeglądarce. Wyniki zostają na urządzeniu użytkownika, chyba że połączy je z drugim (niżej).
 Baza pytań jest dostępna po podaniu hasła.
 
 Działy: gramatyka (B1/B2) oraz 14 unitów maturalnych na poziomie podstawowym i rozszerzonym
@@ -20,6 +20,17 @@ Każda wydrukowana albo zapisana jako PDF kartkówka zostaje na urządzeniu. „
 na ekranie głównym: szukanie po dziale, dacie, godzinie i klasie, potem ponowny druk bez zmian.
 Kartkówka nazywa się datą i numerem z danego dnia („25.12.2026, nr 2”). Jeśli kartki skanuje inne
 urządzenie, wczytaj na nim kopię zapasową, inaczej pokaże tylko numer zapisany w ramce („Test nr 5”).
+
+## Komputer i telefon
+Ekran główny → „Komputer i telefon”. Jedno urządzenie pokazuje kod (i kod QR), drugie go skanuje
+albo przepisuje. Potem kartkówki, wyniki, własne zadania, zestawy, progi ocen i ziarno same
+pojawiają się na obu, gdy jest internet; bez internetu aplikacja działa jak dotąd i dosyła zmiany
+później. Dane są szyfrowane na urządzeniu kluczem z kodu, więc serwer ich nie czyta. Kto ma kod,
+widzi wszystko: „Odłącz wszystkie urządzenia” kasuje dane z serwera. Gdy dwa urządzenia zapiszą
+różne wyniki tego samego ucznia, zostaje nowszy, a lista pokazuje oba do wyboru. Kartki odłożone
+do sprawdzenia i ustawienia dźwięku oraz wielkości liter zostają na swoim urządzeniu.
+Serwer: folder [server/](server/); jego adres trafia do `server/url.txt` przed budowaniem
+(pusty plik ukrywa całą funkcję). Test: `test/test_sync.py`.
 
 ## Ziarno losowania
 „Ustawienia” → „Ziarno losowania”: liczba lub słowo, które ustala kolejność losowania zadań
