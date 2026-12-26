@@ -148,4 +148,4 @@ Jest ekran „Komputer i telefon”: kod z 20 znaków albo kod QR, łączy się 
 Worker z bazą D1, darmowy plan) dostaje tylko paczki zaszyfrowane na urządzeniu. Zmiany z obu
 urządzeń zrobione bez internetu scalają się po jednym wyniku; dwa różne wyniki tego samego ucznia
 pokazują się do wyboru, a skasowanie nigdy nie wygrywa z poprawką. Sprawdzone w `test/test_sync.py`
-na lokalnym serwerze; na prawdziwym telefonie i w Cloudflare jeszcze nie.
+na serwerze lokalnym i w Cloudflare; na prawdziwym telefonie jeszcze nie.

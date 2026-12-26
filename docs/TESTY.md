@@ -91,5 +91,5 @@ zamalowanych kółek. Warunek poprawki zaostrzono i wszystkie testy powtórzono.
   odczytów; pytań o potwierdzenie na nowych układach nie jest więcej niż na starych.
 
 ## Komputer i telefon
-`test/test_sync.py`: dwa i trzy urządzenia, lokalna kopia serwera. 27 sprawdzeń bez błędów, m.in.
+`test/test_sync.py`: dwa i trzy urządzenia. 27 sprawdzeń bez błędów na lokalnej kopii serwera i na serwerze w Cloudflare, m.in.
 praca bez internetu na obu, sprzeczne wyniki, kosz, łączenie linkiem z QR i odłączenie.
