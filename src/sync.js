@@ -57,7 +57,7 @@ function syLocal(){
   const m=new Map();
   for(const k in D.quiz)m.set("quiz:"+k,D.quiz[k]);
   for(const k in D.ses){const{todo,...s}=D.ses[k];m.set("ses:"+k,s)} // kartki odłożone do sprawdzenia zostają na swoim telefonie
-  for(const a of["own","hid","sets"])for(const k in D[a])m.set(a+":"+k,D[a][k]);
+  for(const a of["own","hid","sets","files"])for(const k in D[a])m.set(a+":"+k,D[a][k]);
   for(const k in D.keys||{})m.set("keys:"+k,{t:D.keys[k].t});
   m.set("cfg:grades",D.set.grades);if(D.set.seed||D.set.seeded)m.set("cfg:seed",D.set.seed); // puste też: nauczyciel mógł je wyczyścić
   return m;
@@ -86,6 +86,7 @@ function syWrite(rk,v){
   if(kind==="cfg"){if(v===undefined)return true;if(id==="grades"&&Array.isArray(v)&&v.length===5)D.set.grades=v;if(id==="seed"&&typeof v==="string"){D.set.seed=v;if("seeded" in D.set)D.set.seeded=true}return saveSet()}
   if(kind==="ses"){const s=D.ses[id]||(D.ses[id]={}),todo=s.todo;for(const k in s)delete s[k];Object.assign(s,v,{id});if(todo)s.todo=todo;return saveSes(s)}
   if(kind==="quiz"){D.quiz[id]=v;return saveQuiz(v)}
+  if(!["own","hid","sets","files","keys"].includes(kind))return true; // nowszy rodzaj danych z innego urządzenia
   if(kind==="keys"){if(!D.keys)return true;if(v===undefined)return true;D.keys[id]={mine:false,...D.keys[id],t:v.t};return put("keys",D.keys)}
   v===undefined?delete D[kind][id]:D[kind][id]=v;QC=null;return put(kind,D[kind]);
 }

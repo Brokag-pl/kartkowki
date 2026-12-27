@@ -32,7 +32,7 @@ window.addEventListener("error",e=>{if(e.message&&!/ResizeObserver/.test(e.messa
 
 /* ================= dane na urządzeniu ================= */
 const DEF={grades:[40,55,70,85,100],text:0,sound:true,vol:70,tone:"beep",vib:true,vibp:"short",seed:"",seeded:false,prep:{level:"B2",n:10,o:5,k:3,m:false,ex:true,subs:null,title:"Grammar test – kartkówka z gramatyki"},lastSes:""};
-const PRE="kk2-",D={set:structuredClone(DEF),own:{},hid:{},sets:{},quiz:{},ses:{}};
+const PRE="kk2-",D={set:structuredClone(DEF),own:{},hid:{},sets:{},files:{},quiz:{},ses:{}};
 function put(k,v){try{v===undefined?localStorage.removeItem(PRE+k):localStorage.setItem(PRE+k,JSON.stringify(v));syPoke();return true}
   catch(e){alarm("UWAGA: ostatnia zmiana NIE została zapisana, bo pamięć przeglądarki jest pełna albo zablokowana. Otwórz Ustawienia i zapisz kopię zapasową do pliku, zanim zamkniesz aplikację.");return false}}
 function loadAll(){
@@ -43,7 +43,7 @@ function loadAll(){
   catch(e){alarm("Ta przeglądarka blokuje zapisywanie danych (np. tryb prywatny). Wyniki znikną po zamknięciu.")}
 }
 const saveSet=()=>put("set",D.set),saveSes=s=>put("ses:"+s.id,s),saveQuiz=q=>put("quiz:"+q.id,q);
-window.addEventListener("storage",e=>{if(!e.key||e.key.startsWith(PRE)){loadAll();QC=null;if(!["camera","review","qedit","setedit","import","prep"].includes(cur.name))render()}});
+window.addEventListener("storage",e=>{if(!e.key||e.key.startsWith(PRE)){loadAll();QC=null;if(!["camera","review","qedit","setedit","import","fileedit","prep"].includes(cur.name))render()}});
 
 /* ---- ziarno ---- */
 const rnd32=()=>crypto.getRandomValues(new Uint32Array(1))[0];
@@ -166,14 +166,14 @@ function draw(pool,n,use,fam,avoid,r=Math.random){
 }
 function poolFor(p){
   const k=p.k||3,base=live().filter(q=>suits(q,p));if(p.setId){const ids=new Set((D.sets[p.setId]||{ids:[]}).ids);return base.filter(q=>ids.has(q.id))}
-  const s=new Set(p.subs||[]);return base.filter(q=>(p.level==="mix"||q.level===p.level)&&s.has(q.topic+"|"+(q.sub||"")));
+  const s=new Set(p.subs||[]),f=fileIds(p);return base.filter(q=>f.has(q.id)||!q.only&&(p.level==="mix"||q.level===p.level)&&s.has(q.topic+"|"+(q.sub||"")));
 }
 const famCount=a=>new Set(a.map(q=>q.family)).size;
 function compose(p,avoid=new Set()){
   const seed=(D.set.seed||"").trim(),r=seed?rng([seed,p.num,p.roll||0].join("\n")):Math.random;
   const k=p.k||3,m=!!p.m,pool=poolFor(p),use=usage(),fam=new Set(),strip=q=>{const{t,...r}=q.open?q:sized(q,k);return structuredClone(r)};
   let open=p.o?draw(pool.filter(q=>q.open),p.o,use,fam,avoid,r):[],extra=0;
-  if(p.o&&open.length<p.o&&p.fill){const more=live().filter(q=>q.open&&fits(q)&&(p.level==="mix"||p.setId||q.level===p.level)),a=draw(more,p.o-open.length,use,fam,avoid,r);extra=a.length;open=open.concat(a)}
+  if(p.o&&open.length<p.o&&p.fill){const more=live().filter(q=>!q.only&&q.open&&fits(q)&&(p.level==="mix"||p.setId||q.level===p.level)),a=draw(more,p.o-open.length,use,fam,avoid,r);extra=a.length;open=open.concat(a)}
   const closed=draw(pool.filter(q=>!q.open),p.n,use,fam,avoid,r);
   if(closed.length<p.n||open.length<p.o)return{err:{c:closed.length,o:open.length}};
   let kinds=closed.map(headKind);const cnt=()=>["T","C","F","P","N","W","O","M"].map(k=>[k,kinds.filter(x=>x===k).length]).filter(x=>x[1]);
@@ -187,7 +187,7 @@ function compose(p,avoid=new Set()){
   for(let i=0;i<50&&v1.c.filter((x,j)=>good(x)===good(v0.c[j])).length>p.n*.45;i++)v1=mk();
   let uid;do uid=Math.floor(Math.random()*256);while(D.quiz[p.num+"-"+uid]);
   const t=Date.now(),d=isoDay(t);
-  return{id:p.num+"-"+uid,num:p.num,uid,t,d,dn:dayNo(d),cls:(p.cls||"").trim(),title:p.title.trim()||"Kartkówka",level:p.setId?(l=>l.size>1?"mix":[...l][0])(new Set([...C,...O].map(q=>q.level))):p.level,ex:p.ex,g,o:oc,ox:O.some(q=>q.sub==="Transformacje i słowotwórstwo"),...(O.some(q=>q.sub===PAIRS)&&{oh:1}),heads:G.map(([k])=>HEADC[k]),closed:C.map(strip),open:O.map(strip),v:[v0,v1],extra,...(k===4&&{k}),...(m&&{m:1})};
+  return{id:p.num+"-"+uid,num:p.num,uid,t,d,dn:dayNo(d),cls:(p.cls||"").trim(),title:p.title.trim()||"Kartkówka",level:p.setId||p.files&&p.files.length?(l=>l.size>1?"mix":[...l][0])(new Set([...C,...O].map(q=>q.level))):p.level,ex:p.ex,g,o:oc,ox:O.some(q=>q.sub==="Transformacje i słowotwórstwo"),...(O.some(q=>q.sub===PAIRS)&&{oh:1}),heads:G.map(([k])=>HEADC[k]),closed:C.map(strip),open:O.map(strip),v:[v0,v1],extra,...(k===4&&{k}),...(m&&{m:1})};
 }
 function keepQuiz(Q){if(D.quiz[Q.id])return true;Q.t=Date.now();D.quiz[Q.id]=Q;return saveQuiz(Q)} // od druku kartkówka jest zamrożona
 const quizOf=p=>Object.values(D.quiz).find(q=>q.num===p.num&&q.uid===p.uid&&same(payloadOf(q,p.ver).key,p.key))||null;
@@ -236,7 +236,7 @@ ${btn('Przygotuj kartkówkę<small>Wybierz zadania i wydrukuj</small>',"doc",()=
 
 /* ================= przygotowanie ================= */
 let PR=null;const openT=new Set();let draft=null;
-function prep(){if(!PR){const s=D.set.prep;PR={...s,subs:s.subs?s.subs.slice():null,num:nextNum(),setId:"",cls:"",fill:false};if(!PR.subs)PR.subs=[...new Set(live().filter(q=>q.topic==="present and past tenses"||q.topic==="conditionals"||q.topic==="passive").map(q=>q.topic+"|"+q.sub))]}return PR}
+function prep(){if(!PR){const s=D.set.prep;PR={...s,subs:s.subs?s.subs.slice():null,num:nextNum(),setId:"",cls:"",fill:false};if(!PR.subs)PR.subs=[...new Set(live().filter(q=>!q.only&&q.topic==="present and past tenses"||q.topic==="conditionals"||q.topic==="passive").map(q=>q.topic+"|"+q.sub))]}return PR}
 /* usunięcie zestawu nie rusza zadań ani zapisanych kartkówek (mają własne kopie zadań) */
 async function delSet(id,then){const s=D.sets[id];if(!s||!await dialog("Usunąć zestaw?",`<p>„${esc(s.name)}”</p><p>Zadania zostaną w bazie. Zapisane i wydrukowane kartkówki się nie zmienią.</p>`,[["Nie, zostaw","back",0,"p"],["Tak, usuń","bin",1,"del"]]))return;
   delete D.sets[id];put("sets",D.sets);if(PR&&PR.setId===id)PR.setId="";then();toast("Zestaw usunięty.","Cofnij",()=>{D.sets[id]=s;put("sets",D.sets);redo()},6)}
@@ -258,36 +258,37 @@ SC.prep=()=>{const p=prep(),sets=Object.values(D.sets).sort((a,b)=>b.t-a.t);if(p
   ${quizzes().length?btn("Wcześniejsze kartkówki","undo",()=>go("old")):""}
   <div class="stick">${btn(p.setId?"Dalej: podgląd":"Dalej: wybór działów","nx",()=>{const b=badChar(p.title);if(b)return info("Zmień tytuł",`Znaku „${esc(b)}” nie da się wydrukować.`);p.setId?tryCompose():go("topics")},"p")}</div></div>`};
 /* p.book = wybrany podręcznik ("" to gramatyka), p.pick = właśnie wybierany podręcznik */
-const bookSeg=p=>seg(["Gramatyka","Podręczniki"],p.pick||p.book?1:0,i=>{if(i)p.pick=!p.book;else{p.pick=false;if(p.book){p.book="";p.subs=[];openT.clear()}}redo()},"","Skąd zadania");
+const bookSeg=p=>seg(["Gramatyka","Podręczniki"],p.pick||p.book?1:0,i=>{if(i)p.pick=!p.book;else{p.pick=false;if(p.book){p.book="";p.subs=[];p.touched=false;if(p.files&&p.files.length)p.saved=[];openT.clear()}}redo()},"","Skąd zadania");
 function bookList(p){return`${bar("Przygotuj kartkówkę")}<div class="bd" style="gap:9px"><div><div class="step">Krok 2 z 3</div><h2>Który podręcznik?</h2></div>${bookSeg(p)}
-  ${Object.entries(BOOKS).map(([b,x])=>btn(x.name,"book",()=>{if(b!==p.book){p.book=b;p.subs=[];openT.clear()}p.pick=false;redo()},b===p.book?"sel":"")).join("")}</div>`}
+  ${Object.entries(BOOKS).map(([b,x])=>btn(x.name,"book",()=>{if(b!==p.book){p.book=b;p.subs=[];p.touched=false;if(p.files&&p.files.length)p.saved=[];openT.clear()}p.pick=false;redo()},b===p.book?"sel":"")).join("")}</div>`}
 function maturaTopics(p,book){
   p.level=BOOKS[book].level;
-  const lv=live().filter(q=>q.level===p.level&&suits(q,p)),cnt=new Map();for(const q of lv){const k=q.topic+"|"+(q.sub||"");cnt.set(k,(cnt.get(k)||0)+1)}
-  const S=new Set(p.subs),pool=poolFor(p),c=famCount(pool.filter(q=>!q.open)),o=famCount(pool.filter(q=>q.open)),setS=()=>{p.subs=[...S];redo()};
+  const lv=live().filter(q=>!q.only&&q.level===p.level&&suits(q,p)),cnt=new Map();for(const q of lv){const k=q.topic+"|"+(q.sub||"");cnt.set(k,(cnt.get(k)||0)+1)}
+  const S=new Set(p.subs),pool=poolFor(p),c=famCount(pool.filter(q=>!q.open)),o=famCount(pool.filter(q=>q.open)),setS=()=>{p.subs=[...S];p.touched=true;redo()};
   const T=UNITS[book].map((name,i)=>{const t=book+String(i+1).padStart(2,"0"),own=(BOOKS[book].ext?[...new Set(lv.filter(q=>q.topic===t).map(q=>q.sub))]:["Słownictwo","Minidialogi","Tłumaczenie fragmentów","Transformacje i słowotwórstwo"]).map(s=>[t+"|"+s,s]),gr=UG[book][i].map(k=>[k,"Gramatyka: "+sName(k.split("|")[1])]);
     const L=[...own,...gr].filter(x=>cnt.get(x[0])),ks=L.map(x=>x[0]),n=ks.filter(k=>S.has(k)).length,op=openT.has(t),title=BOOKS[book].ext?name:`Unit ${i+1} · ${name}`;
     return`<div class="top">${opt("ck",n===ks.length?1:n?2:0,esc(title),n&&n<ks.length?`wybrano ${n} z ${ks.length}`:"",String(ks.reduce((a,k)=>a+cnt.get(k),0)),()=>{ks.forEach(k=>n===ks.length?S.delete(k):S.add(k));setS()})}${BOOKS[book].ext?"":btn("",op?"x":"dn",()=>{op?openT.delete(t):openT.add(t);redo()},"",`aria-expanded="${op}" aria-label="${op?"Zwiń":"Pokaż szczegóły"}: ${esc(title)}"`)}</div>${op?`<div class="subs">${L.map(([k,label])=>opt("ck",S.has(k),esc(label),"",String(cnt.get(k)),()=>{S.has(k)?S.delete(k):S.add(k);setS()})).join("")}</div>`:""}`}).join("");
   return`${bar("Przygotuj kartkówkę")}<div class="bd" style="gap:9px"><div><div class="step">Krok 2 z 3</div><h2>${BOOKS[book].ext?"Jakie zadania?":"Który unit?"}</h2><small>${BOOKS[book].ext?"Zaznacz rodzaje zadań.":"Zaznacz unit. Strzałka po prawej pozwala wybrać np. tylko słownictwo."}</small></div>${bookSeg(p)}
   <p><b>${BOOKS[book].name}</b></p>${btn("Inny podręcznik","back",()=>{p.pick=true;redo()})}
-  ${btn("Odznacz wszystko","x",()=>{S.clear();setS()})}${T}
+  ${btn("Odznacz wszystko","x",()=>{p.files=[];S.clear();setS()})}${filesList(p)}${T}
   <div class="stick"><p>Zadań do wyboru: <b>${c}</b> zamkniętych${p.o?` i <b>${o}</b> otwartych`:""}.</p>${btn("Dalej: podgląd","nx",()=>tryCompose(),"p")}</div></div>`;
 }
 SC.topics=()=>{const p=prep(),book=p.book||"";if(p.pick)return bookList(p);if(book)return maturaTopics(p,book);
-  const lv=live().filter(q=>!unitOf(q.topic)&&(p.level==="mix"||q.level===p.level)&&suits(q,p)),tree=topicTree(lv),S=new Set(p.subs),pool=poolFor(p),c=famCount(pool.filter(q=>!q.open)),o=famCount(pool.filter(q=>q.open));
-  const setS=()=>{p.subs=[...S];redo()},T=tree.map(([t,m])=>{const ks=[...m.keys()].map(s=>t+"|"+s),n=ks.filter(k=>S.has(k)).length,op=openT.has(t),sum=[...m.values()].reduce((a,b)=>a+b,0);
+  const lv=live().filter(q=>!q.only&&!unitOf(q.topic)&&(p.level==="mix"||q.level===p.level)&&suits(q,p)),tree=topicTree(lv),S=new Set(p.subs),pool=poolFor(p),c=famCount(pool.filter(q=>!q.open)),o=famCount(pool.filter(q=>q.open));
+  const setS=()=>{p.subs=[...S];p.touched=true;redo()},T=tree.map(([t,m])=>{const ks=[...m.keys()].map(s=>t+"|"+s),n=ks.filter(k=>S.has(k)).length,op=openT.has(t),sum=[...m.values()].reduce((a,b)=>a+b,0);
     return`<div class="top">${opt("ck",n===ks.length?1:n?2:0,esc(tName(t)),n&&n<ks.length?`wybrano ${n} z ${ks.length}`:"",String(sum),()=>{ks.forEach(k=>n===ks.length?S.delete(k):S.add(k));setS()})}${btn("",op?"x":"dn",()=>{op?openT.delete(t):openT.add(t);redo()},"",`aria-expanded="${op}" aria-label="${op?"Zwiń":"Pokaż szczegóły"}: ${esc(tName(t))}"`)}</div>${op?`<div class="subs">${[...m].sort((a,b)=>sName(a[0]).localeCompare(sName(b[0]))).map(([s,k])=>opt("ck",S.has(t+"|"+s),esc(sName(s)),"",String(k),()=>{const x=t+"|"+s;S.has(x)?S.delete(x):S.add(x);setS()})).join("")}</div>`:""}`}).join("");
   const nt=tree.filter(([t,m])=>[...m.keys()].some(s=>S.has(t+"|"+s))).length;
   return`${bar("Przygotuj kartkówkę")}<div class="bd" style="gap:9px"><div><div class="step">Krok 2 z 3</div><h2>Co ma być na kartkówce?</h2><small>Strzałka po prawej pokazuje poszczególne czasy i zagadnienia.</small></div>${bookSeg(p)}
-  <div class="two">${btn("Zaznacz wszystko","ok",()=>{tree.forEach(([t,m])=>m.forEach((_,s)=>S.add(t+"|"+s)));setS()})}${btn("Odznacz wszystko","x",()=>{S.clear();setS()})}</div>${T}
-  <div class="stick"><p>Działy: <b>${nt}</b>. Zadań do wyboru: <b>${c}</b> zamkniętych${p.o?` i <b>${o}</b> otwartych`:""}.</p>${btn("Dalej: podgląd","nx",()=>tryCompose(),"p")}</div></div>`};
+  <div class="two">${btn("Zaznacz wszystko","ok",()=>{tree.forEach(([t,m])=>m.forEach((_,s)=>S.add(t+"|"+s)));setS()})}${btn("Odznacz wszystko","x",()=>{p.files=[];S.clear();setS()})}</div>${filesList(p)}${T}
+  <div class="stick"><p>${p.files&&p.files.length?`Pliki: <b>${p.files.length}</b>. `:""}Działy: <b>${nt}</b>. Zadań do wyboru: <b>${c}</b> zamkniętych${p.o?` i <b>${o}</b> otwartych`:""}.</p>${btn("Dalej: podgląd","nx",()=>tryCompose(),"p")}</div></div>`};
 async function tryCompose(avoid,rep){
   const p=prep();p.fill=false;if(Object.values(D.quiz).some(q=>q.num===p.num)){p.num=nextNum();p.roll=0} // po druku kolejna kartkówka dostaje nowy numer w ramce
   let Q=compose(p,avoid);
   if(Q.err){const few=Q.err.c<p.n,h=`<p>${few?`Potrzeba ${p.n} zadań zamkniętych z różnych rodzin, a jest ${Q.err.c}. `:""}${Q.err.o<p.o?`Potrzeba ${p.o} ${p.o===1?"zadania otwartego":"zadań otwartych"}, a jest ${Q.err.o}.`:""}</p>`;
-    const r=await dialog("Za mało zadań",h,[...(few?[]:[["Dobierz otwarte z innych działów","plus",1,"p"]]),[p.setId?"Wróć i zmień zestaw":"Wróć i wybierz więcej","back",0]]);
-    if(!r)return;p.fill=true;Q=compose(p,avoid);if(Q.err)return info("Nadal za mało zadań","Wybierz więcej działów albo kartkę bez zadań otwartych.")}
-  D.set.prep={book:p.book||"",level:p.level,n:p.n,o:p.o,k:p.k||3,m:!!p.m,ex:p.ex,subs:p.subs,title:p.title};saveSet();draft=Q;go("ready",{id:Q.id},rep);
+    const pool=poolFor(p),sn=Math.min(p.n,famCount(pool.filter(q=>!q.open))),so=Math.min(p.o,famCount(pool.filter(q=>q.open))),small=p.files&&p.files.length&&sn>=NMIN;
+    const r=await dialog("Za mało zadań",h,[...(small?[[`Mniejsza kartkówka: zamknięte ${sn}, otwarte ${so}`,"ok",2,"p"]]:[]),...(few?[]:[["Dobierz otwarte z innych działów","plus",1,small?"":"p"]]),[p.setId?"Wróć i zmień zestaw":"Wróć i wybierz więcej","back",0]]);
+    if(!r)return;if(r===2){p.n=sn;p.o=so}else p.fill=true;Q=compose(p,avoid);if(Q.err)return info("Nadal za mało zadań","Wybierz więcej działów albo kartkę bez zadań otwartych.")}
+  D.set.prep={book:p.book||"",level:p.level,n:p.n,o:p.o,k:p.k||3,m:!!p.m,ex:p.ex,subs:p.files&&p.files.length&&!p.touched?p.saved:p.subs,title:p.title};saveSet();draft=Q;go("ready",{id:Q.id},rep);
 }
 const getQ=id=>D.quiz[id]||(draft&&draft.id===id?draft:null),gone=()=>{setTimeout(()=>go("home",{},true));return'<div class="bd"></div>'};
 SC.ready=a=>{const Q=getQ(a.id);if(!Q)return gone();const kept=!!D.quiz[Q.id];
@@ -350,16 +351,9 @@ function filters(F){const all=[...allQ().values()],T=topicTree(all),subs=F.t?[..
   ${sel("Dział",F.t,[["","wszystkie"],...T.map(([t])=>[t,tName(t)])],v=>{F.t=v;F.u="";F.n=30;redo()})}${F.t?sel("Poddział",F.u,[["","wszystkie"],...subs.map(s=>[s,sName(s)])],v=>{F.u=v;F.n=30;redo()}):""}
   <div class="two"><div style="flex:1 1 8rem">${sel("Poziom",F.l,[["","B1 i B2"],["B1","B1"],["B2","B2"]],v=>{F.l=v;F.n=30;redo()})}</div><div style="flex:1 1 8rem">${sel("Rodzaj",F.k,[["","wszystkie"],["c","zamknięte"],["o","otwarte"]],v=>{F.k=v;F.n=30;redo()})}</div></div>`}
 const qBody=q=>`${esc(q.q)}<br>→ <b>${esc(q.open?q.answers.join(" / "):rightTxt(q))}</b>${q.open?"":` <span class="mu">(błędne: ${esc(q.wrong.join(", "))})</span>`}<div class="src">${q.level}, ${esc(tName(q.topic))}${q.sub?" › "+esc(sName(q.sub)):""}<br>Źródło: ${esc(refT(q))}</div>`;
-/* zadania wczytane razem (jeden plik albo jedno wklejenie); starsze wpisy bez „imp” poznajemy po wspólnym czasie dodania */
-function imports(){const m=new Map(),b=bank();for(const q of Object.values(D.own)){if(b[q.id]||isHid(q.id))continue;const k=q.imp||q.t;if(!m.has(k))m.set(k,{t:k,name:q.impName||"",marked:!!q.imp,ids:[]});m.get(k).ids.push(q.id)}
-  return[...m.values()].filter(g=>g.marked||g.ids.length>1).sort((a,b)=>b.t-a.t)}
 const when=t=>`${today(t)}, ${clock(t)}`;
-async function delImport(g){const what=g.name?`z pliku „${esc(g.name)}”`:"dodane razem";
-  if(!await dialog("Usunąć te zadania?",`<p>${zad(g.ids.length)} ${what}, ${when(g.t)}.</p><p>Znikną z bazy i z zestawów. Zapisane i wydrukowane kartkówki się nie zmienią. Da się je przywrócić: „Pokaż: usunięte”.</p>`,[["Nie, zostaw","back",0,"p"],["Tak, usuń","bin",1,"del"]]))return;
-  hide(g.ids,true);redo();toast("Zadania usunięte z bazy.","Cofnij",()=>{hide(g.ids,false);redo()},6)}
-const importsBox=()=>{const a=imports();return a.length?`<h2>Wczytane z Excela</h2>${a.map(g=>`<div class="q"><b>${g.name?esc(g.name):"Dodane razem"}</b><div class="src">${when(g.t)}, ${zad(g.ids.length)}</div><div class="row">${btn("Usuń te zadania","bin",()=>delImport(g))}</div></div>`).join("")}<h2>Wszystkie zadania</h2>`:""};
 SC.base=()=>{const L=filt(FL,[...allQ().values()]);return`${bar("Baza zadań")}<div class="bd">${btn("Dodaj zadanie","plus",()=>go("qedit",{id:""}))}${btn("Dodaj wiele z Excela","up",()=>{IM=null;go("import")})}
-  ${importsBox()}${filters(FL)}${sel("Pokaż",FL.v,[["","wszystkie aktywne"],["m","moje i zmienione"],["h","usunięte (do przywrócenia)"]],v=>{FL.v=v;FL.n=30;redo()})}
+  ${filesBox()}${filters(FL)}${sel("Pokaż",FL.v,[["","wszystkie aktywne"],["m","moje i zmienione"],["h","usunięte (do przywrócenia)"]],v=>{FL.v=v;FL.n=30;redo()})}
   <p>Znaleziono: <b>${L.length}</b></p>${L.slice(0,FL.n).map(q=>`<div class="q">${qBody(q)}<div class="row">${isHid(q.id)?btn("Przywróć","undo",()=>{hide([q.id],false);redo();toast("Zadanie przywrócone.")}):btn("Zmień","ed",()=>go("qedit",{id:q.id}))+btn("Usuń","bin",()=>{hide([q.id],true);redo();toast("Zadanie usunięte z bazy.","Cofnij",()=>{hide([q.id],false);redo()},6)})}</div></div>`).join("")}
   ${L.length>FL.n?btn("Pokaż więcej","list",()=>{FL.n+=30;redo()}):""}</div>`};
 let ED=null;
@@ -393,21 +387,29 @@ SC.setedit=a=>{if(!ST||ST.k!==a.id){const s=D.sets[a.id];ST={k:a.id,name:s?s.nam
 
 /* import */
 let IM=null;
-SC.import=()=>{if(!IM)IM={text:"",topic:"present and past tenses",level:"B1",res:null,rows:null,name:""};const m=IM,T=topicTree([...allQ().values()]);
+SC.import=()=>{if(!IM)IM={text:"",topic:"present and past tenses",level:"B1",res:null,rows:null,name:"",title:"",only:true,cover:""};const m=IM,T=topicTree([...allQ().values()]);
+  const redraw=()=>{if(cur.name==="import"&&IM===m)redo()};
   const run=rows=>{m.rows=rows;m.res=rowsToQuestions(rows,{topic:m.topic,sub:"",level:m.level},resolveTopic,live().map(keyOf));if(!m.res.length)info("Nie ma tu żadnych zadań",m.name?"W pliku nie ma wpisanych zadań. Wpisz je w arkuszu „Zadania”, zapisz plik i otwórz go jeszcze raz.":"Skopiuj w Excelu wiersze z pytaniami albo całą odpowiedź AI i spróbuj ponownie.");redo();if(m.res.length)requestAnimationFrame(()=>{const e=$("imres");if(e)e.scrollIntoView()})};
-  const file=async()=>{const f=await pick(".xlsx,.csv,.txt,.tsv,text/csv");if(!f)return;try{m.name=f.name;const b=await f.arrayBuffer(),h=new Uint8Array(b.slice(0,2));run(h[0]===0x50&&h[1]===0x4B||/\.xlsx?$/i.test(f.name)?await readXlsx(b):parseSep(await decodeText(b)))}catch(e){info("Nie udało się otworzyć pliku",esc(e.message))}};
+  const file=async()=>{const f=await pick(".xlsx,.csv,.txt,.tsv,text/csv");if(!f)return;try{m.name=f.name;m.title=f.name.replace(/\.(xlsx|csv|tsv|txt)$/i,"").slice(0,60);m.cover="";m.pages=[];m.job=(m.job||0)+1;m.busy="";const b=await f.arrayBuffer(),h=new Uint8Array(b.slice(0,2));run(h[0]===0x50&&h[1]===0x4B||/\.xlsx?$/i.test(f.name)?await readXlsx(b):parseSep(await decodeText(b)))}catch(e){info("Nie udało się otworzyć pliku",esc(e.message))}};
   let R="";if(m.res){const ok=m.res.filter(r=>!r.err.length&&!r.dup),dup=m.res.filter(r=>r.dup),bad=m.res.filter(r=>r.err.length);
-    R=`<div id="imres"><h2>Podgląd${m.name?": "+esc(m.name):""}</h2></div><div class="box"><div class="okt">Gotowe do dodania: ${ok.length}</div><div>Powtórzone, będą pominięte: ${dup.length}</div><div class="${bad.length?"err":""}">Z błędami, będą pominięte: ${bad.length}</div></div>
+    /* zadania, które już były w bazie, też należą do pliku; drugi raz ten sam plik nie tworzy nowej pozycji */
+    const byKey=new Map(live().map(q=>[keyOf(q),q.id])),old=[...new Set(dup.map(r=>byKey.get(keyOf(r.q))).filter(Boolean))],newDup=old.length>0&&!myFiles().some(f=>old.every(id=>f.ids.includes(id)));
+    R=`<div id="imres"><h2>Podgląd${m.name?": "+esc(m.name):""}</h2></div><div class="box"><div class="okt">Gotowe do dodania: ${ok.length}</div><div>Już są w bazie (nie dodam drugi raz): ${dup.length}</div><div class="${bad.length?"err":""}">Z błędami, będą pominięte: ${bad.length}</div></div>
     ${bad.slice(0,100).map(r=>`<div class="q"><b class="err">Wiersz ${r.row}: ${esc(r.err.join("; "))}</b><br>${esc(r.q.q||"(pusto)")}</div>`).join("")}
     ${ok.slice(0,20).map(r=>`<div class="q"><b>Wiersz ${r.row}</b>, ${r.q.open?"otwarte":"zamknięte"}<br>${qBody(r.q)}</div>`).join("")}${ok.length>20?`<p>…i jeszcze ${ok.length-20}.</p>`:""}
     ${dup.slice(0,20).map(r=>`<div class="q mu">Wiersz ${r.row}: powtórzone. ${esc(r.q.q)}</div>`).join("")}
-    <div class="stick">${btn(`Dodaj ${zad(ok.length)}`,"ok",()=>{const t=Date.now();ok.forEach(({q})=>{q.id="wl-"+uidS()+Math.floor(Math.random()*1e4);q.family=q.id;D.own[q.id]={...q,t,imp:t,impName:m.name.slice(0,80)}});QC=null;if(!put("own",D.own)){ok.forEach(({q})=>delete D.own[q.id]);return}IM=null;back();toast(`Dodano ${zad(ok.length)}.`)},"p",ok.length?"":"disabled")}</div>`}
+    ${ok.length||newDup?`<h2>3. Nazwa i miniaturka</h2><label class="f">Nazwa w „Moich plikach”<input type="text" id="imname" maxlength="60" value="${esc(m.title)}"${inp(v=>m.title=v)}></label>
+    ${ok.length?whereBox(m.only,v=>{m.only=v;redo()}):""}<h3>Miniaturka</h3>${coverBox(m,m.title||"Plik",redraw)}`:old.length?`<p class="warn">Te zadania są już w „Moich plikach”. Nie ma czego dodać.</p>`:""}
+    <div class="stick">${btn(ok.length?`Dodaj ${zad(ok.length)}`:"Zapisz w „Moich plikach”","ok",()=>{const t=Date.now(),name=(m.title.trim()||m.name||"Plik").slice(0,60);
+      ok.forEach(({q})=>{q.id="wl-"+uidS()+Math.floor(Math.random()*1e4);q.family=q.id;D.own[q.id]={...q,t,imp:t,impName:(m.name||name).slice(0,80),...(m.only&&{only:true})}});QC=null;
+      if(ok.length&&!put("own",D.own)){ok.forEach(({q})=>delete D.own[q.id]);return}
+      saveFile(String(t),{name,cover:m.cover,ids:old});m.job=(m.job||0)+1;IM=null;back();toast(ok.length?`Dodano ${zad(ok.length)}.`:"Plik zapisany.")},"p",ok.length||newDup?"":"disabled")}</div>`}
   return`${bar("Zadania z Excela")}<div class="bd"><div class="box"><div><b>Nie chcesz wpisywać ręcznie?</b> Darmowe AI może ułożyć pytania z Twoich materiałów.</div></div>${btn("Zrób pytania z pomocą AI","help",()=>go("aiguide"),"p")}<h2>1. Wypełnij plik Excel</h2><p>Pobierz wzór. Ma instrukcję i arkusz „Zadania”, w którym wpisuje się zadania.</p>${btn("Pobierz wzór pliku Excel","dl",()=>save("wzor-pytan.xlsx",makeBook(templateSheets(templateTree()))))}
   <h2>2. Otwórz wypełniony plik</h2>${btn("Otwórz plik .xlsx lub .csv","up",file)}
   <h2 id="impaste">Albo skopiuj i wklej</h2><p>Odpowiedź od AI wklej w całości. W Excelu zaznacz wiersze, skopiuj i wklej tutaj. Kolumny: pytanie, poprawna, błędna 1, błędna 2, dział, poddział, poziom, wskazówka, źródło, błędna 3. Dwie poprawne przy błędnych odpowiedziach (wielokrotny wybór) oddziel średnikiem. Bez błędnych odpowiedzi powstanie zadanie otwarte.</p>
   <textarea aria-label="Miejsce na wklejone komórki" placeholder="Tu wklej komórki z Excela albo odpowiedź AI"${inp(v=>m.text=v)}>${esc(m.text)}</textarea>
   <div class="two"><div style="flex:2 1 12rem">${sel("Dział, gdy kolumna jest pusta",m.topic,T.map(([t])=>[t,tName(t)]),v=>{m.topic=v;if(m.rows)run(m.rows)})}</div><div style="flex:1 1 7rem">${sel("Poziom",m.level,[["B1","B1"],["B2","B2"]],v=>{m.level=v;if(m.rows)run(m.rows)})}</div></div>
-  ${btn("Sprawdź wklejone","eye",()=>{m.name="";if(!m.text.trim())return info("Pole jest puste","Najpierw wklej komórki z Excela.");if(m.text.trim().startsWith(AIPROMPT.slice(0,60)))return info("To jest polecenie, nie odpowiedź","Wklej je w programie AI, a tutaj wklej to, co AI odpowie.");run(parseSep(m.text,m.text.includes("\t")?"\t":""))})}${R}</div>`};
+  ${btn("Sprawdź wklejone","eye",()=>{m.name="";m.title=`Wklejone ${today()}`;m.cover="";m.pages=[];if(!m.text.trim())return info("Pole jest puste","Najpierw wklej komórki z Excela.");if(m.text.trim().startsWith(AIPROMPT.slice(0,60)))return info("To jest polecenie, nie odpowiedź","Wklej je w programie AI, a tutaj wklej to, co AI odpowie.");run(parseSep(m.text,m.text.includes("\t")?"\t":""))})}${R}</div>`};
 /* jak zrobić pytania w dowolnym darmowym AI; format odpowiedzi czyta parsePiped */
 const AIPROMPT=`Jesteś nauczycielem języka angielskiego. Z materiałów, które dołączam, ułóż 20 zadań na kartkówkę (poziom B1).
 
@@ -436,10 +438,10 @@ SC.aiguide=()=>`${bar("Pytania z pomocą AI")}<div class="bd"><p>AI to darmowy p
   <h2>2. W programie AI</h2><div class="box"><div>Przytrzymaj palec w polu wiadomości i wybierz „Wklej”.</div><div>Dodaj swoje materiały: zdjęcie strony, plik albo tekst (zwykle przycisk „+” lub spinacz).</div><div>Wyślij.</div></div>
   <h2>3. Skopiuj odpowiedź</h2><div class="box"><div>Nad ramką z pytaniami dotknij „Kopiuj”.</div></div>
   <h2>4. Wklej tutaj</h2>${btn("Dalej: wklej odpowiedź","nx",()=>{back();setTimeout(()=>{const e=$("impaste");if(e)e.scrollIntoView()},150)},"p")}
-  <div class="box"><div><b>AI czasem się myli.</b> Przed dodaniem przeczytaj zadania w podglądzie.</div><div>Po dodaniu każde można poprawić w bazie zadań.</div><div>Nie wysyłaj do AI nazwisk ani prac uczniów.</div></div>
+  <div class="box"><div><b>AI czasem się myli.</b> Przed dodaniem przeczytaj zadania w podglądzie.</div><div>Dodane zadania znajdziesz w „Moich plikach”, na górze listy działów.</div><div>Po dodaniu każde można poprawić w bazie zadań.</div><div>Nie wysyłaj do AI nazwisk ani prac uczniów.</div></div>
   <details class="box"><summary>Coś nie działa</summary><ul><li>Za mało pytań albo urwana odpowiedź: napisz do AI „dalej, w tym samym formacie, z pierwszym wierszem” i wklej drugą część osobno.</li><li>AI dało plik Excel zamiast tekstu: otwórz go przyciskiem „Otwórz plik .xlsx lub .csv”.</li><li>Dużo błędów w podglądzie: napisz do AI, co jest nie tak, i poproś o całość jeszcze raz.</li></ul></details></div>`;
 /* działy gramatyczne z bazy (bez unitów maturalnych) do list wyboru we wzorze */
-const templateTree=()=>topicTree(live().filter(q=>!unitOf(q.topic))).map(([t,m])=>[tName(t),[...m.keys()].filter(Boolean).map(sName).sort((a,b)=>a.localeCompare(b,"pl"))]);
+const templateTree=()=>topicTree(live().filter(q=>!q.only&&!unitOf(q.topic))).map(([t,m])=>[tName(t),[...m.keys()].filter(Boolean).map(sName).sort((a,b)=>a.localeCompare(b,"pl"))]);
 
 /* ================= skanowanie ================= */
 let sid="",pend=null,lastSig="",saved=null; // saved: ostatnia kartka z aparatu, pokazywana nad podglądem
@@ -673,6 +675,7 @@ SC.help=a=>{const d=(t,l,x="")=>`<details class="box"${x}><summary>${t}</summary
   ${d("Krzyżyki, dwa kółka, wymazane odpowiedzi",["Pomyłka na kartce: uczeń stawia duży X przez zamalowane kółko, tak żeby wystawał poza nie, i zamalowuje inne. Wyraźną poprawkę aplikacja przyjmie sama.","Wątpliwe miejsca aplikacja pokaże na wycinku, często z propozycją odpowiedzi. Zapisze dopiero po Twoim „Zatwierdź”.","Czysta kartka zapisuje się sama i można od razu skanować następną. Wątpliwa czeka na koniec: „Zakończ i sprawdź”. Od razu pokaże się tylko wtedy, gdy trzeba zajrzeć do kartki, np. po numer z dziennika.","Puste zadania wymieni i poprosi o potwierdzenie.","Wielokrotny wybór: dobre są dwie odpowiedzi. Gdy uczeń zamaluje jedno albo trzy kółka, aplikacja zapyta, a punkt jest tylko za obie dobre.","Każdą odpowiedź, punkty, numer ucznia i wersję można później zmienić: Wyniki, lista, uczeń, „Popraw”."])}
   ${d("Zły numer ucznia albo pomyłka",["Otwórz Wyniki, listę i ucznia. Wybierz „Popraw numer, wersję lub punkty”.","Po usunięciu przez 6 sekund działa przycisk „Cofnij”."])}
   ${d("Hasło do bazy",["Hasło wpisuje się raz na każdym urządzeniu. Zaznacz „Pokaż hasło”, żeby zobaczyć litery.","Wielkość liter nie ma znaczenia. Słowa oddziel spacją albo myślnikiem.","Aplikacja znów pyta o hasło? Pewnie wyczyszczono dane przeglądarki. Wpisz hasło, potem wczytaj kopię zapasową."])}
+  ${d("Moje pliki",["Każdy wczytany plik z zadaniami jest na początku listy działów, pod „Moje pliki”.","Okładkę dodaje się przy imporcie albo później: „Baza zadań”, „Zmień”."])}
   ${d("Usunięta lista, kosz i plik Excel",["„Usuń listę” przenosi ją do kosza. Wyniki, „Kosz”, „Przywróć”.","Wyniki, „Wszystkie listy do Excela” zapisuje jeden plik: spis list, po jednym arkuszu na listę i arkusz „Usunięte listy”.","Lista usunięta także z kosza nie wraca do aplikacji, ale jej wyniki zostają w tym arkuszu."])}
   ${d("Powtórzyć dawną kartkówkę",["Na ekranie głównym dotknij „Wcześniejsze kartkówki”.","Szukaj po tym, co pamiętasz: dział, miesiąc, data albo klasa. Dotknij kartkówki i wydrukuj ją jeszcze raz.","Trafiają tam kartkówki wydrukowane albo zapisane jako PDF na tym urządzeniu. Z innego urządzenia przenosi je kopia zapasowa."])}
   ${d("Kopia zapasowa i drugi telefon lub komputer",["Ustawienia, „Zapisz kopię do pliku”. Wyślij plik do siebie, na przykład mailem.","Na drugim urządzeniu: Ustawienia, „Wczytaj kopię z pliku”. Nic nie zginie, dane się połączą.","Zamiast plików można połączyć urządzenia: ekran główny, „Komputer i telefon”.","Zrób kopię po każdym większym sprawdzaniu. Wyczyszczenie danych Chrome usuwa wyniki."])}
@@ -729,30 +732,31 @@ SC.settings=()=>{const S=D.set,G=S.grades,ch=(i,d)=>{const lo=i?G[i-1]+1:1,hi=i<
   <div class="stick">${btn("Gotowe","ok",back,"p")}</div></div>`};
 function exportAll(){const d=new Date(),z=n=>String(n).padStart(2,"0");return save(`kartkowka2-kopia-${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())}.json`,new Blob([JSON.stringify({app:"atlas",v:1,t:Date.now(),data:D},(k,v)=>k==="todo"?undefined:v)],{type:"application/json"}))}
 /* scalanie: niczego nie kasuje, przy konflikcie wygrywa nowszy wpis */
+const okCover=c=>c===undefined||c===""||typeof c==="string"&&/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(c);
 function validBackup(o){
   const ob=x=>x&&typeof x==="object"&&!Array.isArray(x),d=o&&o.data;if(!o||o.app!=="atlas"||o.v!==1||!ob(d)||!["own","hid","sets","quiz","ses","set"].every(k=>ob(d[k])))return false;
   const str=x=>typeof x==="string",sa=x=>Array.isArray(x)&&x.every(str),q=x=>ob(x)&&str(x.id)&&str(x.q)&&str(x.topic)&&["B1","B2"].includes(x.level)&&(x.open?sa(x.answers)&&OTYPES.includes(x.type):str(x.correct)&&sa(x.wrong)&&(x.also===undefined||sa(x.also)&&x.also.length===1)&&x.wrong.length>=(x.also?1:2)&&x.wrong.length<=3);
   const pay=p=>{try{return same(decode(encode(p)).key,p.key)}catch(e){return false}},rec=r=>ob(r)&&r.number>=1&&r.number<=39&&pay(r.p)&&Array.isArray(r.answers)&&r.answers.length===r.p.n&&r.answers.every(Number.isInteger)&&Array.isArray(r.open)&&r.open.every(x=>x===null||[0,.5,1,1.5,2].includes(x));
   const safe=k=>/^[\w-]{1,60}$/.test(k),each=(m,f)=>Object.entries(m).every(([k,v])=>safe(k)&&f(v,k));
   const head=h=>ob(h)&&str(h.h)&&str(h.e),Q=x=>{try{return ob(x)&&Number.isInteger(x.num)&&str(x.title)&&["B1","B2","mix"].includes(x.level)&&Array.isArray(x.heads)&&x.heads.every(head)&&x.closed.every(q)&&x.open.every(q)&&(x.d===undefined||/^\d{4}-\d\d-\d\d$/.test(x.d)&&Number.isInteger(x.dn))&&(x.cls===undefined||str(x.cls))&&pay(payloadOf(x,0))&&pay(payloadOf(x,1))}catch(e){return false}};
-  return each(d.own,(v,k)=>q(v)&&v.id===k)&&each(d.hid,ob)&&each(d.sets,(v,k)=>v.id===k&&str(v.name)&&sa(v.ids))&&each(d.quiz,(v,k)=>Q(v)&&v.id===k)&&each(d.ses,(v,k)=>v.id===k&&str(v.name)&&Number.isFinite(v.t)&&["del","gone"].every(f=>v[f]===undefined||Number.isFinite(v[f]))&&ob(v.res)&&each(v.res,(r,n)=>rec(r)&&r.number===+n)&&(!v.keys||each(v.keys,pay)));
+  return each(d.own,(v,k)=>q(v)&&v.id===k)&&each(d.hid,ob)&&each(d.sets,(v,k)=>v.id===k&&str(v.name)&&sa(v.ids))&&each(d.quiz,(v,k)=>Q(v)&&v.id===k)&&each(d.ses,(v,k)=>v.id===k&&str(v.name)&&Number.isFinite(v.t)&&["del","gone"].every(f=>v[f]===undefined||Number.isFinite(v[f]))&&ob(v.res)&&each(v.res,(r,n)=>rec(r)&&r.number===+n)&&(!v.keys||each(v.keys,pay)))&&(d.files===undefined||ob(d.files)&&each(d.files,v=>ob(v)&&str(v.name)&&sa(v.ids||[])&&okCover(v.cover)));
 }
 async function importAll(){
   const f=await pick(".json,application/json");if(!f)return;let o;try{o=JSON.parse(await f.text())}catch(e){}if(!validBackup(o))return info("To nie jest poprawna kopia zapasowa","Wybierz plik „kartkowka2-kopia-….json” zapisany w tej aplikacji. Niczego nie zmieniono.");
   const d=o.data,n=x=>Object.keys(x).length;let us=false;
   const r=await dialog("Wczytać kopię?",`<p>Kopia z ${today(o.t)}: zadania własne ${n(d.own)}, zestawy ${n(d.sets)}, kartkówki ${n(d.quiz)}, listy wyników ${n(d.ses)}.</p><p>Dane z pliku zostaną dodane do tych na urządzeniu. Nic nie zniknie, a przy tym samym wpisie zostanie nowszy.</p>`,[["Wczytaj","ok",1,"p"],["Wczytaj razem z ustawieniami","set",2],["Anuluj","x",0]]);if(!r)return;us=r===2;
-  const newer=(A,B)=>{for(const k in B)if(!A[k]||(B[k].t||0)>(A[k].t||0))A[k]=B[k]};newer(D.own,d.own);newer(D.hid,d.hid);newer(D.sets,d.sets);let ok=true;
+  const newer=(A,B)=>{for(const k in B)if(!A[k]||(B[k].t||0)>(A[k].t||0))A[k]=B[k]};newer(D.own,d.own);newer(D.hid,d.hid);newer(D.sets,d.sets);newer(D.files,d.files||{});let ok=true;
   for(const k in d.quiz){let q=d.quiz[k];if(D.quiz[k]){if(same(D.quiz[k].v,q.v)&&same(D.quiz[k].closed,q.closed))continue;q={...q,id:k+"-"+uidS()}}D.quiz[q.id]=q;ok=saveQuiz(q)&&ok}
   for(const k in d.ses){delete d.ses[k].todo;const a=D.ses[k];if(!a)D.ses[k]=d.ses[k];else{const b=d.ses[k],st=x=>x.gone?2:x.del?1:0;if(st(b)<st(a)){a.del=b.del;a.gone=b.gone} // kopia może listę przywrócić, nigdy nie usuwa
     newer(a.res,b.res);a.keys={...d.ses[k].keys,...a.keys}}ok=saveSes(D.ses[k])&&ok}
   if(us){const s=d.set,g=s.grades;if(Array.isArray(g)&&g.length===5&&g.every((x,i)=>Number.isInteger(x)&&x>0&&x<=100&&(!i||x>g[i-1])))D.set.grades=g;if([0,1,2].includes(s.text))D.set.text=s.text;if(TONES[s.tone])D.set.tone=s.tone;if(VIBS[s.vibp])D.set.vibp=s.vibp;D.set.sound=!!s.sound;if(typeof s.seed==="string")D.set.seed=s.seed.slice(0,40);D.set.vib=!!s.vib;if(s.vol>=10&&s.vol<=100)D.set.vol=+s.vol;applyText()}
-  ok=put("own",D.own)&&put("hid",D.hid)&&put("sets",D.sets)&&saveSet()&&ok;QC=null;redo();if(ok)toast("Kopia wczytana.");
+  ok=put("own",D.own)&&put("hid",D.hid)&&put("sets",D.sets)&&put("files",D.files)&&saveSet()&&ok;QC=null;redo();if(ok)toast("Kopia wczytana.");
 }
 
 /* ================= start ================= */
 loadAll();applyText();autoSeed();
-try{const s=history.state;if(s&&SC[s.name]&&!["camera","review","edit","qedit","setedit","import","manual"].includes(s.name))cur={name:s.name,a:s.a||{}};else history.replaceState({name:"home",a:{},d:0},"")}catch(e){}
-SC.sync=syScreen;syStart();
+try{const s=history.state;if(s&&SC[s.name]&&!["camera","review","edit","qedit","setedit","import","fileedit","manual"].includes(s.name))cur={name:s.name,a:s.a||{}};else history.replaceState({name:"home",a:{},d:0},"")}catch(e){}
+SC.sync=syScreen;SC.fileedit=fileEdit;syStart();
 openBank().then(loadBooks).then(()=>{syncBooks();render(true);syAskLink();(window.requestIdleCallback||(f=>setTimeout(f,300)))(()=>{if(!locked)allQ()})});
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persisted().then(p=>{if(!p)navigator.storage.persist()}).catch(()=>{});
 if(PWA&&"serviceWorker"in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").then(r=>{

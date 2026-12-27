@@ -36,6 +36,9 @@ with sync_playwright() as p:
     T('kartkówki z obu urządzeń',sorted(a.evaluate('Object.keys(D.quiz)'))==sorted([q1,q2])==sorted(b.evaluate('Object.keys(D.quiz)')))
     T('ustawienia z pierwszego urządzenia',b.evaluate('[D.set.seed,D.set.grades[0]]')==['alfa',30])
     T('wynik przeszedł i jest poprawny',b.evaluate('score(D.ses.s1.res[3]).pts')==7 and b.evaluate('validBackup(JSON.parse(JSON.stringify({app:"atlas",v:1,data:D})))'))
+    a.evaluate("""()=>{D.own.f1={id:"f1",family:"f1",q:"Sync ___ file.",correct:"a",wrong:["b","c"],topic:"passive",sub:"",level:"B1",open:false,t:5,imp:5,impName:"s.xlsx",only:true};put("own",D.own);QC=null;saveFile("5",{name:"Mój plik",cover:"data:image/jpeg;base64,AAAA",ids:[]})}""");both(a,b)
+    T('plik z okładką przechodzi na drugie urządzenie',b.evaluate('myFiles().map(f=>[f.name,f.cover.slice(-4),f.ids.length,D.own.f1.only])')==[['Mój plik','AAAA',1,True]])
+    a.evaluate('delete D.files["5"];put("files",D.files);hide(["f1"],true)');both(a,b);T('usunięcie pliku też przechodzi',b.evaluate('myFiles().length')==0 and b.evaluate('!D.files["5"]'))
     # serwer widzi tylko szyfr
     raw=a.evaluate('(async()=>{const K=await syKeys(syS.code);return JSON.stringify(await syApi(K,"GET","/items?since=0"))})()')
     T('na serwerze nic jawnego',not any(w in raw for w in ('quiz:','poprawa','alfa','passive','Present','grades',code)))

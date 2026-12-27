@@ -63,7 +63,7 @@ BOOKS=os.environ.get('ATLAS_BOOKS_URL',(R/'server-books/url.txt').read_text().st
 def page(pwa):
     head='<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">' if pwa else '<link rel="icon" href="data:image/png;base64,'+base64.b64encode(icon('icon-64.png')).decode()+'">'
     h=rd('index.tpl.html')
-    for k,v in{'BOOKSSRC':BOOKS,'BOOKSJS':rd('books.js'),'BOOKS':BOOKS,'SYNCSRC':SYNC,'SYNC':SYNC,'QR':rd('vendor/qrcode.js'),'SYNCJS':rd('sync.js'),'SELF':"'self'" if pwa else '','HEAD':head,'CSS':rd('app.css'),'FONT':json.dumps(font,ensure_ascii=False,separators=(',',':')).replace('<','\\u003c'),'PWA':'true' if pwa else 'false','READER':rd('model.js')+rd('reader.js'),'DRAW':rd('draw.js'),'DATA':rd('data.js'),'SOUND':rd('sound.js'),'APP':rd('app.js'),'TTFR':ttf['r'],'TTFB':ttf['b'],'LOGO':'icon-192.png' if pwa else datau('icon-192.png'),'BANK':(published() if os.environ.get('ATLAS_KEEP') else locked()) if pwa else bankjs}.items():
+    for k,v in{'BOOKSSRC':BOOKS,'BOOKSJS':rd('books.js'),'FILESJS':rd('files.js'),'BOOKS':BOOKS,'SYNCSRC':SYNC,'SYNC':SYNC,'QR':rd('vendor/qrcode.js'),'SYNCJS':rd('sync.js'),'SELF':"'self'" if pwa else '','HEAD':head,'CSS':rd('app.css'),'FONT':json.dumps(font,ensure_ascii=False,separators=(',',':')).replace('<','\\u003c'),'PWA':'true' if pwa else 'false','READER':rd('model.js')+rd('reader.js'),'DRAW':rd('draw.js'),'DATA':rd('data.js'),'SOUND':rd('sound.js'),'APP':rd('app.js'),'TTFR':ttf['r'],'TTFB':ttf['b'],'LOGO':'icon-192.png' if pwa else datau('icon-192.png'),'BANK':(published() if os.environ.get('ATLAS_KEEP') else locked()) if pwa else bankjs}.items():
         h=h.replace(f'__{k}__',v)
     return h
 P=page(True);ver=hashlib.sha256(P.encode()).hexdigest()[:10]
@@ -72,6 +72,7 @@ P=page(True);ver=hashlib.sha256(P.encode()).hexdigest()[:10]
 (OUT/'pwa/index.html').write_text(P.replace('__VER__',ver),'utf8')
 (OUT/'pwa/sw.js').write_text(rd('sw.js').replace('__VER__',ver),'utf8')
 for n in('icon-192.png','icon-512.png','icon-maskable-512.png'):(OUT/'pwa'/n).write_bytes(icon(n))
+for n in('pdfjs.min.js','pdfjs.worker.min.js'):(OUT/'pwa'/n).write_bytes((SRC/'vendor'/n).read_bytes())
 (OUT/'pwa/robots.txt').write_text('User-agent: *\nDisallow: /\n')
 (OUT/'pwa/.nojekyll').write_text('')
 (OUT/'pwa/manifest.webmanifest').write_text(json.dumps({'id':'./','name':'Kartkówka 2.0','short_name':'Kartkówka 2.0','lang':'pl','start_url':'./','scope':'./','display':'standalone','background_color':'#f6f7f9','theme_color':'#174a9c','icons':[{'src':'icon-192.png','sizes':'192x192','type':'image/png'},{'src':'icon-512.png','sizes':'512x512','type':'image/png'},{'src':'icon-maskable-512.png','sizes':'512x512','type':'image/png','purpose':'maskable'}]},ensure_ascii=False,indent=1),'utf8')

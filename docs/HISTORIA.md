@@ -205,7 +205,17 @@ pytań o zadania zamknięte jest 31 zamiast 41, o otwarte 12 zamiast 33, bez cic
 W symulacji (1500 kart): pytań 6969 zamiast 7999, cichych błędów 3 zamiast 12.
 Na telefonie nie sprawdzone.
 
-## Pytania z pomocą AI (27.12.2026)
+## 31. „Moje pliki” z miniaturkami
+Zgłoszenie: zadania z własnych plików mają być widoczne osobno, na początku wyboru działów, żeby
+szybko zrobić z nich kartkówkę; każdy plik z miniaturką, najlepiej okładką z PDF.
+Lista działów zaczyna się od rozwijanej pozycji „Moje pliki”. Przy imporcie: nazwa, pytanie, czy
+dodać zadania też do działów (domyślnie nie), okładka z pliku PDF albo ze zdjęcia, inaczej kolorowy
+kafelek z nazwą. Zaznaczenie pliku odznacza wybrane z góry działy, poziom B1/B2 nie odcina zadań
+z pliku, a gdy jest ich za mało, aplikacja proponuje mniejszą kartkówkę. Pliki wczytane wcześniej
+też są na liście. Synchronizacja i kopia zapasowa obejmują pliki i okładki (oba urządzenia muszą
+mieć nową wersję). Sprawdzone w testach (`test/test_files.py`); na telefonie nie.
+
+## 32. Pytania z pomocą AI (27.12.2026)
 Na ekranie importu dodana instrukcja dla nauczyciela: polecenie do skopiowania dla darmowego AI i
 wklejenie jego odpowiedzi. Główna droga to tekst, nie plik Excel, bo darmowe AI nie zawsze oddaje
 plik. Import czyta też wiersze z „|” i pomija zdanie wstępu. Sprawdzone tylko na przykładowych

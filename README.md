@@ -63,8 +63,15 @@ przykłady i spis działów. Po wypełnieniu otwiera się go na tym samym ekrani
 arkusz „Zadania”; pliki według starego wzoru też się wczytują. Ostatnia kolumna „Błędna 3” pozwala
 użyć zadania na kartce z 4 odpowiedziami; dwie poprawne oddzielone średnikiem (przy wypełnionych
 błędnych) dają zadanie wielokrotnego wyboru.
-Wczytane razem zadania można potem usunąć jednym przyciskiem w „Bazie zadań”. Własny zestaw
-usuwa się przyciskiem „Usuń” obok niego.
+Własny zestaw usuwa się przyciskiem „Usuń” obok niego.
+
+## Moje pliki
+Każdy wczytany plik (albo wklejenie) jest osobną pozycją na początku listy działów, pod „Moje pliki”.
+Przy imporcie nadaje się nazwę, wybiera, czy zadania mają być tylko tam, czy też w działach,
+i opcjonalnie okładkę: stronę z pliku PDF (pierwsze 9 stron, pierwsza podpowiedziana) albo zdjęcie.
+Zapisywany jest tylko mały obrazek; z PDF nie są czytane zadania. PDF otwiera biblioteka pdf.js
+(Mozilla, licencja Apache 2.0, `src/vendor/`), dołączona do aplikacji i działająca bez internetu.
+Nazwę i okładkę można zmienić, a plik usunąć w „Bazie zadań”; zapisane kartkówki się nie zmieniają.
 
 ## Listy wyników
 Czysta kartka zapisuje się sama i aparat od razu czeka na następną. Kartka z wątpliwym
