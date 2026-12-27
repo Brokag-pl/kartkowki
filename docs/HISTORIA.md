@@ -204,3 +204,9 @@ pewny odczyt. Przy 4 odpowiedziach i wielokrotnym wyborze nie działa. Na 12 pra
 pytań o zadania zamknięte jest 31 zamiast 41, o otwarte 12 zamiast 33, bez cichych błędów.
 W symulacji (1500 kart): pytań 6969 zamiast 7999, cichych błędów 3 zamiast 12.
 Na telefonie nie sprawdzone.
+
+## Pytania z pomocą AI (27.12.2026)
+Na ekranie importu dodana instrukcja dla nauczyciela: polecenie do skopiowania dla darmowego AI i
+wklejenie jego odpowiedzi. Główna droga to tekst, nie plik Excel, bo darmowe AI nie zawsze oddaje
+plik. Import czyta też wiersze z „|” i pomija zdanie wstępu. Sprawdzone tylko na przykładowych
+odpowiedziach pisanych ręcznie, nie z prawdziwym AI (`test/test_ai.py`).
