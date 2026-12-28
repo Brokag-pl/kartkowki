@@ -28,6 +28,14 @@ widzi skreślenie, decyduje nauczyciel.
 
 **Stan:** działa w testach symulowanych; przed pierwszą oceną sprawdź na wydruku.
 
+## Sprawdzian (osobna aplikacja)
+W folderze [sprawdzian/](sprawdzian/) jest druga, prostsza aplikacja do sprawdzania dowolnych testów z własnym
+kluczem: zadania zamknięte A–D (do 40) i otwarte oceniane przez nauczyciela (do 10), własne punkty, grupy A i B,
+karta odpowiedzi A4, odczyt ze zdjęcia, wyniki klasy i zapis do Excela. Treść testu uczeń dostaje osobno.
+Po zmianie w `sprawdzian/src/`: `python3 sprawdzian/build.py` (czytnik rogów, rysowanie, style i czcionkę
+bierze z Kartkówki), testy: `python3 sprawdzian/test/test_sprawdzian.py` i `test_marks.py`.
+**Stan:** działa na symulowanych zdjęciach, na wydruku jeszcze nie sprawdzona.
+
 ## Wcześniejsze kartkówki
 Każda wydrukowana albo zapisana jako PDF kartkówka zostaje na urządzeniu. „Wcześniejsze kartkówki”
 na ekranie głównym: szukanie po dziale, dacie, godzinie i klasie, potem ponowny druk bez zmian.
