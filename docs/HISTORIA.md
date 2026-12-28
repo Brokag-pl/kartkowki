@@ -220,3 +220,10 @@ Na ekranie importu dodana instrukcja dla nauczyciela: polecenie do skopiowania d
 wklejenie jego odpowiedzi. Główna droga to tekst, nie plik Excel, bo darmowe AI nie zawsze oddaje
 plik. Import czyta też wiersze z „|” i pomija zdanie wstępu. Sprawdzone tylko na przykładowych
 odpowiedziach pisanych ręcznie, nie z prawdziwym AI (`test/test_ai.py`).
+
+## 28.12.2026: osobna aplikacja „Sprawdzian”
+Sprawdzanie testów z własnym kluczem (folder `sprawdzian/`), niezależna od bazy zadań: wybór rodzaju i punktów
+dla każdego zadania (także dla zakresu), karta A4 z kratkami A–D i kółkami punktów, odczyt ze zdjęcia z pytaniem
+przy wątpliwych miejscach, wyniki klasami, zapis do Excela. Na symulowanych zdjęciach: 60 kart, 1410 pól,
+0 cichych błędów, 36 pytań; skreślenia, dwa pola, ptaszki i kropki zawsze idą do nauczyciela.
+Do sprawdzenia na prawdziwych wydrukach.
