@@ -2,6 +2,7 @@
 "use strict";
 function parseSep(t,sep){
   t=t.replace(/^\ufeff/,"").replace(/\r\n?/g,"\n");
+  if(PIPED.test(t))return parsePiped(t);
   if(!sep){const l=t.split("\n",1)[0],c=s=>l.split(s).length;sep=l.includes("\t")?"\t":c(";")>=c(",")?";":","}
   const rows=[];let r=[],c="",q=false,st=true;
   for(let i=0;i<t.length;i++){const ch=t[i];
@@ -11,6 +12,9 @@ function parseSep(t,sep){
   if(c||r.length){r.push(c);rows.push(r)}
   return rows;
 }
+/* odpowiedź AI: wiersze „a | b | c” albo tabelka; zdania przed i po oraz znaczniki ``` odpadają */
+const PIPED=/^[ \t]*\|?[ \t*]*Pytanie[ \t*]*\|[ \t*]*Poprawna/im;
+const parsePiped=t=>t.split("\n").filter(l=>l.includes("|")&&!/^[\s|:+-]+$/.test(l)).map(l=>l.trim().replace(/^\||\|$/g,"").split("|").map(c=>c.replace(/\*\*/g,"").replace(/\\([_*|.()-])/g,"$1").trim()));
 // w tekście z tabulatorami cudzysłów bywa zwykłym znakiem: cytat uznajemy tylko, gdy kończy komórkę
 function closes(t,i,sep){for(let j=i+1;j<t.length;j++)if(t[j]==='"'){if(t[j+1]==='"'){j++;continue}return j+1>=t.length||t[j+1]===sep||t[j+1]==="\n"}return false}
 async function unzip(buf){
@@ -77,6 +81,8 @@ const HELP=[["t","Jak dodać własne zadania"],
   ["p","1.","Otwórz na dole arkusz „Zadania”. Wpisuj jedno zadanie w jednym wierszu, od wiersza 2. Nie zmieniaj pierwszego wiersza."],
   ["p","2.","Zapisz plik jako .xlsx (zwykły zapis w Excelu)."],
   ["p","3.","W aplikacji: „Baza zadań i import z Excela”, „Dodaj wiele z Excela”, „Otwórz plik .xlsx lub .csv”. Sprawdź podgląd i dotknij „Dodaj”."],
+  ["h","Pytania z pomocą AI"],
+  ["p","W aplikacji","Na ekranie „Zadania z Excela” dotknij „Zrób pytania z pomocą AI”. Dostaniesz gotowe polecenie dla darmowego programu AI. Excel nie jest wtedy potrzebny."],
   ["h","Kolumny (pomarańczowe trzeba wypełnić zawsze)"],
   ["p","Pytanie","Zdanie po angielsku z luką ___ (trzy podkreślenia). Tylko jedna luka. Zdanie do przetłumaczenia na angielski wpisz bez luki."],
   ["p","Poprawna odpowiedź","W zadaniu otwartym można podać kilka poprawnych odpowiedzi, oddzielonych średnikiem."],
@@ -128,9 +134,11 @@ function checkQ(q){
 function rowsToQuestions(rows,def,resolve,known){
   const out=[];let map=null,seen=new Set(known);
   const old=rows.some(r=>/^\s*b[12]\s*$/i.test(r[5]||"")); // wklejone bez nagłówka ze starego wzoru: dział, poziom, …, poddział
-  rows.forEach((r,i)=>{r=r.map(clean);if(!r.some(Boolean))return;
-    if(!map){const h=r.map(flat),m={};for(const k in HMAP){const j=h.findIndex(x=>x&&HMAP[k].includes(x));if(j>=0)m[k]=j}
-      if(m.q!==undefined&&m.c!==undefined){map=m;return}
+  const header=r=>{const h=r.map(flat),m={};for(const k in HMAP){const j=h.findIndex(x=>x&&HMAP[k].includes(x));if(j>=0)m[k]=j}return m.q!==undefined&&m.c!==undefined?m:null};
+  const first=rows.findIndex((r,i)=>i<10&&header(r)); // wklejona odpowiedź AI może mieć zdanie wstępu przed nagłówkiem
+  rows.forEach((r,i)=>{if(i<first)return;r=r.map(clean);if(!r.some(Boolean))return;
+    const m=header(r);if(m){map=m;return}
+    if(!map){
       map=old?{q:0,c:1,w1:2,w2:3,topic:4,level:5,hint:6,src:7,sub:8}:{q:0,c:1,w1:2,w2:3,topic:4,sub:5,level:6,hint:7,src:8,w3:9}}
     const v=k=>map[k]===undefined?"":r[map[k]]||"",w=[v("w1"),v("w2"),v("w3")].filter(Boolean),open=!w.length,lv=v("level").toUpperCase().replace(/\s/g,"");
     const[tp,sb]=resolve(v("topic"),v("sub"),def),q={open,level:lv||def.level,topic:tp,sub:sb,q:normGap(v("q")),hint:v("hint"),ref:v("src")};

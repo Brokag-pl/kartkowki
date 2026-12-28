@@ -50,6 +50,12 @@ Serwer: folder [server/](server/); jego adres trafia do `server/url.txt` przed b
 do kartkówek na tym urządzeniu. Przy pierwszym uruchomieniu wpisuje się samo (np. „Henryk VIII 48271”).
 Puste pole oznacza zwykłe losowanie.
 
+## Własne zadania z pomocą AI
+Na ekranie importu przycisk „Zrób pytania z pomocą AI”: kopiuje gotowe polecenie dla darmowego AI,
+nauczyciel dokłada do niego własne materiały i wkleja odpowiedź z powrotem do aplikacji. Wklejanie
+przyjmuje wiersze rozdzielone znakiem „|” (także tabelkę), zdania wokół nich pomija. Zadania widać
+w podglądzie przed dodaniem.
+
 ## Własne zadania z Excela
 „Baza zadań i import z Excela” → „Dodaj wiele z Excela” → „Pobierz wzór pliku Excel”. Plik ma
 arkusz z instrukcją, arkusz „Zadania” do wypełnienia (z listami wyboru działu, poddziału i poziomu),

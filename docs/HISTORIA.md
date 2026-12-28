@@ -214,3 +214,9 @@ kafelek z nazwą. Zaznaczenie pliku odznacza wybrane z góry działy, poziom B1/
 z pliku, a gdy jest ich za mało, aplikacja proponuje mniejszą kartkówkę. Pliki wczytane wcześniej
 też są na liście. Synchronizacja i kopia zapasowa obejmują pliki i okładki (oba urządzenia muszą
 mieć nową wersję). Sprawdzone w testach (`test/test_files.py`); na telefonie nie.
+
+## 32. Pytania z pomocą AI (27.12.2026)
+Na ekranie importu dodana instrukcja dla nauczyciela: polecenie do skopiowania dla darmowego AI i
+wklejenie jego odpowiedzi. Główna droga to tekst, nie plik Excel, bo darmowe AI nie zawsze oddaje
+plik. Import czyta też wiersze z „|” i pomija zdanie wstępu. Sprawdzone tylko na przykładowych
+odpowiedziach pisanych ręcznie, nie z prawdziwym AI (`test/test_ai.py`).

@@ -389,7 +389,7 @@ SC.setedit=a=>{if(!ST||ST.k!==a.id){const s=D.sets[a.id];ST={k:a.id,name:s?s.nam
 let IM=null;
 SC.import=()=>{if(!IM)IM={text:"",topic:"present and past tenses",level:"B1",res:null,rows:null,name:"",title:"",only:true,cover:""};const m=IM,T=topicTree([...allQ().values()]);
   const redraw=()=>{if(cur.name==="import"&&IM===m)redo()};
-  const run=rows=>{m.rows=rows;m.res=rowsToQuestions(rows,{topic:m.topic,sub:"",level:m.level},resolveTopic,live().map(keyOf));if(!m.res.length)info("Nie ma tu żadnych zadań",m.name?"W pliku nie ma wpisanych zadań. Wpisz je w arkuszu „Zadania”, zapisz plik i otwórz go jeszcze raz.":"Skopiuj w Excelu wiersze z pytaniami i spróbuj ponownie.");redo();if(m.res.length)requestAnimationFrame(()=>{const e=$("imres");if(e)e.scrollIntoView()})};
+  const run=rows=>{m.rows=rows;m.res=rowsToQuestions(rows,{topic:m.topic,sub:"",level:m.level},resolveTopic,live().map(keyOf));if(!m.res.length)info("Nie ma tu żadnych zadań",m.name?"W pliku nie ma wpisanych zadań. Wpisz je w arkuszu „Zadania”, zapisz plik i otwórz go jeszcze raz.":"Skopiuj w Excelu wiersze z pytaniami albo całą odpowiedź AI i spróbuj ponownie.");redo();if(m.res.length)requestAnimationFrame(()=>{const e=$("imres");if(e)e.scrollIntoView()})};
   const file=async()=>{const f=await pick(".xlsx,.csv,.txt,.tsv,text/csv");if(!f)return;try{m.name=f.name;m.title=f.name.replace(/\.(xlsx|csv|tsv|txt)$/i,"").slice(0,60);m.cover="";m.pages=[];m.job=(m.job||0)+1;m.busy="";const b=await f.arrayBuffer(),h=new Uint8Array(b.slice(0,2));run(h[0]===0x50&&h[1]===0x4B||/\.xlsx?$/i.test(f.name)?await readXlsx(b):parseSep(await decodeText(b)))}catch(e){info("Nie udało się otworzyć pliku",esc(e.message))}};
   let R="";if(m.res){const ok=m.res.filter(r=>!r.err.length&&!r.dup),dup=m.res.filter(r=>r.dup),bad=m.res.filter(r=>r.err.length);
     /* zadania, które już były w bazie, też należą do pliku; drugi raz ten sam plik nie tworzy nowej pozycji */
@@ -404,12 +404,42 @@ SC.import=()=>{if(!IM)IM={text:"",topic:"present and past tenses",level:"B1",res
       ok.forEach(({q})=>{q.id="wl-"+uidS()+Math.floor(Math.random()*1e4);q.family=q.id;D.own[q.id]={...q,t,imp:t,impName:(m.name||name).slice(0,80),...(m.only&&{only:true})}});QC=null;
       if(ok.length&&!put("own",D.own)){ok.forEach(({q})=>delete D.own[q.id]);return}
       saveFile(String(t),{name,cover:m.cover,ids:old});m.job=(m.job||0)+1;IM=null;back();toast(ok.length?`Dodano ${zad(ok.length)}.`:"Plik zapisany.")},"p",ok.length||newDup?"":"disabled")}</div>`}
-  return`${bar("Zadania z Excela")}<div class="bd"><h2>1. Wypełnij plik Excel</h2><p>Pobierz wzór. Ma instrukcję i arkusz „Zadania”, w którym wpisuje się zadania.</p>${btn("Pobierz wzór pliku Excel","dl",()=>save("wzor-pytan.xlsx",makeBook(templateSheets(templateTree()))))}
+  return`${bar("Zadania z Excela")}<div class="bd"><div class="box"><div><b>Nie chcesz wpisywać ręcznie?</b> Darmowe AI może ułożyć pytania z Twoich materiałów.</div></div>${btn("Zrób pytania z pomocą AI","help",()=>go("aiguide"),"p")}<h2>1. Wypełnij plik Excel</h2><p>Pobierz wzór. Ma instrukcję i arkusz „Zadania”, w którym wpisuje się zadania.</p>${btn("Pobierz wzór pliku Excel","dl",()=>save("wzor-pytan.xlsx",makeBook(templateSheets(templateTree()))))}
   <h2>2. Otwórz wypełniony plik</h2>${btn("Otwórz plik .xlsx lub .csv","up",file)}
-  <h2>Albo skopiuj i wklej</h2><p>W Excelu zaznacz wiersze, skopiuj i wklej tutaj. Kolumny: pytanie, poprawna, błędna 1, błędna 2, dział, poddział, poziom, wskazówka, źródło, błędna 3. Dwie poprawne przy błędnych odpowiedziach (wielokrotny wybór) oddziel średnikiem. Bez błędnych odpowiedzi powstanie zadanie otwarte.</p>
-  <textarea aria-label="Miejsce na wklejone komórki" placeholder="Tu wklej komórki"${inp(v=>m.text=v)}>${esc(m.text)}</textarea>
+  <h2 id="impaste">Albo skopiuj i wklej</h2><p>Odpowiedź od AI wklej w całości. W Excelu zaznacz wiersze, skopiuj i wklej tutaj. Kolumny: pytanie, poprawna, błędna 1, błędna 2, dział, poddział, poziom, wskazówka, źródło, błędna 3. Dwie poprawne przy błędnych odpowiedziach (wielokrotny wybór) oddziel średnikiem. Bez błędnych odpowiedzi powstanie zadanie otwarte.</p>
+  <textarea aria-label="Miejsce na wklejone komórki" placeholder="Tu wklej komórki z Excela albo odpowiedź AI"${inp(v=>m.text=v)}>${esc(m.text)}</textarea>
   <div class="two"><div style="flex:2 1 12rem">${sel("Dział, gdy kolumna jest pusta",m.topic,T.map(([t])=>[t,tName(t)]),v=>{m.topic=v;if(m.rows)run(m.rows)})}</div><div style="flex:1 1 7rem">${sel("Poziom",m.level,[["B1","B1"],["B2","B2"]],v=>{m.level=v;if(m.rows)run(m.rows)})}</div></div>
-  ${btn("Sprawdź wklejone","eye",()=>{m.name="";m.title=`Wklejone ${today()}`;m.cover="";m.pages=[];if(!m.text.trim())return info("Pole jest puste","Najpierw wklej komórki z Excela.");run(parseSep(m.text,m.text.includes("\t")?"\t":""))})}${R}</div>`};
+  ${btn("Sprawdź wklejone","eye",()=>{m.name="";m.title=`Wklejone ${today()}`;m.cover="";m.pages=[];if(!m.text.trim())return info("Pole jest puste","Najpierw wklej komórki z Excela.");if(m.text.trim().startsWith(AIPROMPT.slice(0,60)))return info("To jest polecenie, nie odpowiedź","Wklej je w programie AI, a tutaj wklej to, co AI odpowie.");run(parseSep(m.text,m.text.includes("\t")?"\t":""))})}${R}</div>`};
+/* jak zrobić pytania w dowolnym darmowym AI; format odpowiedzi czyta parsePiped */
+const AIPROMPT=`Jesteś nauczycielem języka angielskiego. Z materiałów, które dołączam, ułóż 20 zadań na kartkówkę (poziom B1).
+
+Odpowiedz tylko jednym blokiem kodu, bez wstępu i komentarzy. Pierwszy wiersz to dokładnie:
+Pytanie | Poprawna odpowiedź | Błędna 1 | Błędna 2 | Błędna 3 | Poziom | Wskazówka
+Każde następne zadanie to jeden wiersz. Kolumny oddzielaj znakiem |. Pustą kolumnę zostaw pustą, ale znak | zostaw.
+
+Zrób trzy rodzaje zadań:
+1. Jednokrotny wybór (12 zadań): jedna poprawna odpowiedź i trzy błędne.
+2. Wielokrotny wybór (3 zadania): w kolumnie „Poprawna odpowiedź” dokładnie dwie poprawne, oddzielone średnikiem, do tego dwie błędne (kolumna „Błędna 3” pusta).
+3. Otwarte (5 zadań): wszystkie trzy kolumny „Błędna” puste. Kilka dopuszczalnych odpowiedzi oddziel średnikiem. Przykłady pytań otwartych: She ___ (czytać książkę) now. / He ___ (GO) home an hour ago. / „Mam psa.” (zdanie do przetłumaczenia, bez luki).
+
+Zasady:
+- Pytanie po angielsku, z jedną luką ___ (trzy podkreślenia). Wyjątek: zdania do tłumaczenia.
+- Krótko: pytanie do 60 znaków, każda odpowiedź do 20 znaków.
+- Każda błędna odpowiedź musi być na pewno błędna w tym zdaniu. Jeśli mogłaby być uznana, zamień ją.
+- Zdania układaj własne, na podstawie słownictwa i zagadnień z materiałów.
+- Poziom: B1 albo B2.
+- Wskazówka: jedno krótkie zdanie po polsku, dlaczego tak.
+- Przed wysłaniem sprawdź każde zadanie jeszcze raz.`;
+async function copyText(t){try{await navigator.clipboard.writeText(t);return true}catch(e){}
+  const a=document.createElement("textarea");a.value=t;a.style.position="fixed";a.style.opacity=0;document.body.appendChild(a);a.select();let ok=false;try{ok=document.execCommand("copy")}catch(e){}a.remove();return ok}
+SC.aiguide=()=>`${bar("Pytania z pomocą AI")}<div class="bd"><p>AI to darmowy program do rozmowy, np. ChatGPT, Gemini albo Copilot. Ułoży pytania z Twoich materiałów. Excel nie jest potrzebny.</p>
+  <h2>1. Skopiuj polecenie</h2>${btn("Kopiuj polecenie dla AI","doc",async()=>{if(await copyText(AIPROMPT))toast("Skopiowane. Teraz otwórz AI.");else info("Nie udało się skopiować","Dotknij „Pokaż polecenie”, zaznacz cały tekst i skopiuj go.")},"p")}
+  <details class="box"><summary>Pokaż polecenie</summary><textarea readonly rows="12" aria-label="Polecenie dla AI">${esc(AIPROMPT)}</textarea></details>
+  <h2>2. W programie AI</h2><div class="box"><div>Przytrzymaj palec w polu wiadomości i wybierz „Wklej”.</div><div>Dodaj swoje materiały: zdjęcie strony, plik albo tekst (zwykle przycisk „+” lub spinacz).</div><div>Wyślij.</div></div>
+  <h2>3. Skopiuj odpowiedź</h2><div class="box"><div>Nad ramką z pytaniami dotknij „Kopiuj”.</div></div>
+  <h2>4. Wklej tutaj</h2>${btn("Dalej: wklej odpowiedź","nx",()=>{back();setTimeout(()=>{const e=$("impaste");if(e)e.scrollIntoView()},150)},"p")}
+  <div class="box"><div><b>AI czasem się myli.</b> Przed dodaniem przeczytaj zadania w podglądzie.</div><div>Dodane zadania znajdziesz w „Moich plikach”, na górze listy działów.</div><div>Po dodaniu każde można poprawić w bazie zadań.</div><div>Nie wysyłaj do AI nazwisk ani prac uczniów.</div></div>
+  <details class="box"><summary>Coś nie działa</summary><ul><li>Za mało pytań albo urwana odpowiedź: napisz do AI „dalej, w tym samym formacie, z pierwszym wierszem” i wklej drugą część osobno.</li><li>AI dało plik Excel zamiast tekstu: otwórz go przyciskiem „Otwórz plik .xlsx lub .csv”.</li><li>Dużo błędów w podglądzie: napisz do AI, co jest nie tak, i poproś o całość jeszcze raz.</li></ul></details></div>`;
 /* działy gramatyczne z bazy (bez unitów maturalnych) do list wyboru we wzorze */
 const templateTree=()=>topicTree(live().filter(q=>!q.only&&!unitOf(q.topic))).map(([t,m])=>[tName(t),[...m.keys()].filter(Boolean).map(sName).sort((a,b)=>a.localeCompare(b,"pl"))]);
 
